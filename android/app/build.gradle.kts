@@ -22,30 +22,23 @@ android {
         applicationId = "com.nova.equalizer"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     signingConfigs {
-        // کلید امضا فقط محلی است و در مخزن قرار نمی‌گیرد؛
-        // اگر release.keystore کنار پروژه باشد با آن امضا می‌شود، وگرنه با کلید debug
-        if (rootProject.file("release.keystore").exists()) {
-            create("release") {
-                storeFile = rootProject.file("release.keystore")
-                storePassword = "nova-player-2026"
-                keyAlias = "nova"
-                keyPassword = "nova-player-2026"
-            }
+        create("release") {
+            storeFile = rootProject.file("release.keystore")
+            storePassword = "nova-player-2026"
+            keyAlias = "nova"
+            keyPassword = "nova-player-2026"
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = if (rootProject.file("release.keystore").exists())
-                signingConfigs.getByName("release")
-            else
-                signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

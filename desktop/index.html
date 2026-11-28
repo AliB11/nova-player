@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05010f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322d3ee'/%3E%3Cstop offset='.55' stop-color='%23a855f7'/%3E%3Cstop offset='1' stop-color='%23f472b6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='%230a0420'/%3E%3Ccircle cx='32' cy='32' r='26' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%230a0420'/%3E%3Ccircle cx='32' cy='32' r='8.5' fill='none' stroke='%2322d3ee' stroke-width='4'/%3E%3C/svg%3E">
 <title>نُوا — پلیر اکولایزر کیهانی</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
@@ -140,7 +141,6 @@ header{
   50%{border-radius:60% 40% 44% 56%/46% 58% 42% 54%;}
   75%{border-radius:44% 56% 58% 42%/54% 46% 58% 46%;}
 }
-#timeRow{font-size:.86rem;color:var(--txt-dim);font-weight:500;padding:2px 6px;letter-spacing:.04em;}
 #timeRow b{color:var(--a1);font-weight:700;}
 
 /* ---------- playlist drawer ---------- */
@@ -150,11 +150,11 @@ header{
   display:flex;flex-direction:column;border-radius:30px 0 0 26px;
 }
 #drawer.open{transform:translateX(0);}
-#drawer .head{
+#drawer .head, #settingsPanel .head{
   display:flex;align-items:center;justify-content:space-between;
-  padding:20px 20px 12px;
+  padding:calc(env(safe-area-inset-top,0px) + 18px) 20px 12px;
 }
-#drawer .head h2{font-size:1.05rem;font-weight:800;}
+#drawer .head h2, #settingsPanel .head h2{font-size:1.05rem;font-weight:800;}
 #plist{flex:1;overflow-y:auto;padding:4px 14px;display:flex;flex-direction:column;gap:8px;}
 .pitem{
   display:flex;align-items:center;gap:10px;padding:11px 13px;cursor:pointer;
@@ -222,6 +222,48 @@ body.ecstasy #restoreBtn{display:flex;}
 #fileInput{display:none;}
 #audioEl{display:none;}
 
+/* ---------- دکمه‌های پرش ۱۰ ثانیه ---------- */
+#timeRow{display:flex;align-items:center;gap:9px;font-size:.86rem;color:var(--txt-dim);font-weight:500;padding:2px 6px;letter-spacing:.04em;}
+#timeRow b{color:var(--a1);font-weight:700;}
+.skipbtn{
+  width:38px;height:38px;border:1px solid var(--glass-brd);cursor:pointer;
+  background:var(--glass);backdrop-filter:blur(10px);color:var(--txt);
+  border-radius:44% 56% 50% 50%/55% 45% 55% 45%;
+  display:flex;align-items:center;justify-content:center;transition:all .2s;
+  box-shadow:0 3px 12px rgba(0,0,0,.35);
+}
+.skipbtn:hover,.skipbtn:active{transform:scale(1.14);border-color:var(--a1);box-shadow:0 0 12px var(--glow1);}
+.skipbtn svg{width:17px;height:17px;fill:currentColor;}
+
+/* ---------- پنل تنظیمات ---------- */
+#settingsPanel{
+  position:fixed;top:0;bottom:0;left:0;width:min(340px,86vw);z-index:50;
+  transform:translateX(-112%);transition:transform .45s cubic-bezier(.32,.9,.35,1);
+  display:flex;flex-direction:column;border-radius:0 30px 26px 0;
+}
+#settingsPanel.open{transform:translateX(0);}
+.set-body{padding:4px 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:11px;overflow-y:auto;}
+.set-label{font-size:.86rem;font-weight:800;color:var(--a1);margin-top:8px;text-shadow:0 0 10px var(--glow1);}
+.seg-row{display:flex;gap:8px;}
+.seg{
+  flex:1;padding:11px 6px;font-size:.86rem;font-weight:700;cursor:pointer;
+  border-radius:16px 12px 18px 12px;background:rgba(255,255,255,.05);
+  border:1px solid var(--glass-brd);color:var(--txt-dim);transition:all .25s;
+}
+.seg.on{
+  color:#04121a;background:linear-gradient(120deg,var(--a1),var(--a2));
+  border-color:transparent;box-shadow:0 0 14px var(--glow1);
+}
+.custom-hz{display:flex;align-items:center;gap:10px;}
+.custom-hz input{
+  width:92px;background:rgba(255,255,255,.06);border:1px solid var(--glass-brd);
+  border-radius:10px;color:var(--txt);padding:9px 10px;font-size:.92rem;font-weight:700;
+  outline:none;text-align:center;font-family:inherit;
+}
+.custom-hz input:focus{border-color:var(--a1);box-shadow:0 0 10px var(--glow1);}
+.custom-hz span{font-size:.78rem;color:var(--txt-dim);}
+.hint{font-size:.72rem;color:var(--txt-dim);line-height:1.9;margin:0;}
+
 /* ---------- responsive ---------- */
 @media (max-width:760px){
   #layerMatrix{
@@ -255,6 +297,9 @@ body.ecstasy #restoreBtn{display:flex;}
     </div>
   </div>
   <div class="hbtns">
+    <button class="ibtn" id="btnSettings" title="تنظیمات پخش" aria-label="تنظیمات پخش">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.4"/><path d="M12 2.5v3.2M12 18.3v3.2M21.5 12h-3.2M5.7 12H2.5M18.7 5.3l-2.3 2.3M7.6 16.4l-2.3 2.3M18.7 18.7l-2.3-2.3M7.6 7.6L5.3 5.3"/></svg>
+    </button>
     <button class="ibtn" id="btnTheme" title="تغییر بُعد بصری" aria-label="تغییر پالت رنگ">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="9.5" cy="14.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="14.5" cy="14.8" r="1.4" fill="currentColor" stroke="none"/></svg>
     </button>
@@ -303,7 +348,15 @@ body.ecstasy #restoreBtn{display:flex;}
       </button>
     </div>
   </div>
-  <div id="timeRow"><b id="tCur">۰:۰۰</b> / <span id="tDur">۰:۰۰</span></div>
+  <div id="timeRow">
+    <button class="skipbtn" id="skipBack" title="۱۰ ثانیه عقب" aria-label="ده ثانیه عقب">
+      <svg viewBox="0 0 24 24"><path d="M11.5 12L20 6v12zM2.5 12L11 6v12z"/></svg>
+    </button>
+    <b id="tCur">۰:۰۰</b><span>/</span><span id="tDur">۰:۰۰</span>
+    <button class="skipbtn" id="skipFwd" title="۱۰ ثانیه جلو" aria-label="ده ثانیه جلو">
+      <svg viewBox="0 0 24 24"><path d="M12.5 12L4 18V6zM21.5 12L13 18V6z"/></svg>
+    </button>
+  </div>
 </div>
 
 <aside id="drawer" class="glass ui">
@@ -319,6 +372,10 @@ body.ecstasy #restoreBtn{display:flex;}
       <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg>
       افزودن فایل صوتی
     </button>
+    <button class="obtn" id="btnLibrary" style="display:none">
+      <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round"><path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></svg>
+      آهنگ‌های گوشی
+    </button>
     <button class="obtn" id="btnShuffle">پخش تصادفی</button>
     <button class="obtn" id="btnRepeat">تکرار: خاموش</button>
     <button class="obtn" id="btnBass">تقویت بیس</button>
@@ -326,6 +383,35 @@ body.ecstasy #restoreBtn{display:flex;}
       <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7"/></svg>
       <input type="range" id="volSlider" dir="ltr" min="0" max="1" step="0.01" value="0.8">
     </div>
+  </div>
+</aside>
+
+<aside id="settingsPanel" class="glass ui">
+  <div class="head">
+    <h2>تنظیمات پخش</h2>
+    <button class="ibtn" id="btnCloseSettings" title="بستن">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="set-body">
+    <div class="set-label">فرکانس کوک موسیقی</div>
+    <div class="seg-row">
+      <button class="seg" data-hz="432">۴۳۲Hz</button>
+      <button class="seg" data-hz="440">۴۴۰Hz</button>
+      <button class="seg" data-hz="528">۵۲۸Hz</button>
+    </div>
+    <div class="custom-hz">
+      <input id="hzCustom" type="number" dir="ltr" min="400" max="560" step="1" inputmode="numeric">
+      <span>هرتز سفارشی</span>
+    </div>
+    <p class="hint">۴۳۲ هرتز کوک طبیعی و آرام‌شناختی معروف است؛ ۴۴۰ استاندارد متداول دنیا. نسبت کوک روی همه نت‌های سینتی‌سایزر و سرعت پخش فایل‌ها لحظه‌ای اعمال می‌شود.</p>
+    <div class="set-label">کیفیت نمایش اکولایزر</div>
+    <div class="seg-row">
+      <button class="seg" data-q="low">سبک</button>
+      <button class="seg" data-q="med">متوسط</button>
+      <button class="seg" data-q="high">زیبا</button>
+    </div>
+    <p class="hint">برای گوشی‌های ضعیف‌تر «سبک» روان‌تر اجرا می‌شود.</p>
   </div>
 </aside>
 
@@ -359,6 +445,46 @@ function toast(msg){
   t.className = 'toast'; t.textContent = msg;
   $('toasts').appendChild(t);
   setTimeout(() => t.remove(), 3200);
+}
+
+/* ---------- تنظیمات پخش (کوک فرکانسی و کیفیت) ---------- */
+const SETTINGS = (() => {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem('nova-settings') || '{}'); } catch(e) {}
+  return Object.assign({ hz: 432, quality: 'med' }, s);
+})();
+function saveSettings(){ try { localStorage.setItem('nova-settings', JSON.stringify(SETTINGS)); } catch(e) {} }
+// نسبت کوک: 432 نسبت به استاندارد 440 → همه نت‌ها و پخش فایل با این نسبت شیفت می‌شود
+const TUNE = { ratio: SETTINGS.hz / 440 };
+const QUALITY = {
+  low:  { parts: 170, rows: 16, cols: 22 },
+  med:  { parts: 330, rows: 22, cols: 32 },
+  high: { parts: 520, rows: 26, cols: 38 },
+};
+function applyTuningToAudio(a){
+  if(!a || !a.src) return;
+  a.playbackRate = TUNE.ratio;
+  try { a.preservesPitch = false; a.webkitPreservesPitch = false; a.mozPreservesPitch = false; } catch(e) {}
+}
+function setTuning(hz, silent){
+  SETTINGS.hz = clamp(Math.round(hz), 400, 560);
+  TUNE.ratio = SETTINGS.hz / 440;
+  applyTuningToAudio(MEDIA.audio);
+  saveSettings();
+  updateSettingsUI();
+  if(!silent) toast('کوک: ' + fa(SETTINGS.hz) + ' هرتز');
+}
+function setQuality(q){
+  if(!QUALITY[q]) return;
+  SETTINGS.quality = q; saveSettings(); updateSettingsUI();
+  applyQuality(); initStars(); initParticles();
+  toast('کیفیت نمایش: ' + (q === 'low' ? 'سبک' : q === 'med' ? 'متوسط' : 'زیبا'));
+}
+function updateSettingsUI(){
+  document.querySelectorAll('.seg[data-hz]').forEach(b => b.classList.toggle('on', Number(b.dataset.hz) === SETTINGS.hz));
+  document.querySelectorAll('.seg[data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === SETTINGS.quality));
+  const inp = $('hzCustom');
+  if(inp && document.activeElement !== inp) inp.value = SETTINGS.hz;
 }
 
 /* ---------- تم‌های رنگی ---------- */
@@ -469,7 +595,7 @@ const AE = {
 /* ================================================================
    سینتی‌سایزر — ۳ قطعه فضایی داخلی
    ================================================================ */
-function mtof(m){ return 440*Math.pow(2,(m-69)/12); }
+function mtof(m){ return 440*Math.pow(2,(m-69)/12)*TUNE.ratio; }
 function seeded(seed){ let s = seed>>>0; return () => { s = (s*1664525 + 1013904223)>>>0; return s/4294967296; }; }
 
 function buildTrack(def){
@@ -677,10 +803,20 @@ const MEDIA = {
   },
   load(item){
     this.init();
+    // قطعات کتابخانه گوشی — مستقیم از content URI پخش می‌شوند
+    if(item.type === 'device'){
+      if(this.url){ URL.revokeObjectURL(this.url); this.url = null; }
+      AE.ensureMedia(this.audio);
+      this.audio.src = item.uri;
+      applyTuningToAudio(this.audio);
+      this.item = item;
+      return;
+    }
     if(this.url) URL.revokeObjectURL(this.url);
     this.url = URL.createObjectURL(item.file);
     AE.ensureMedia(this.audio);
     this.audio.src = this.url;
+    applyTuningToAudio(this.audio);
     this.item = item;
   }
 };
@@ -779,7 +915,7 @@ const PLAYER = {
   },
   remove(i){
     const it = this.items[i];
-    if(it.type !== 'file') return;
+    if(it.type !== 'file' && it.type !== 'device') return;
     const wasCur = i === this.cur;
     this.items.splice(i, 1);
     if(wasCur){
@@ -797,9 +933,12 @@ function renderPlaylist(){
   PLAYER.items.forEach((it, i) => {
     const d = document.createElement('div');
     d.className = 'pitem' + (i === PLAYER.cur ? ' active' : '');
+    const src = it.type === 'synth' ? 'سینتی‌سایزر داخلی'
+              : it.type === 'device' ? (it.artist ? '🎧 ' + it.artist : '🎧 آهنگ گوشی')
+              : 'فایل شما';
     d.innerHTML = `
       <div class="num">${i === PLAYER.cur && PLAYER.playing ? '▶' : fa(i+1)}</div>
-      <div class="nm">${it.name}<small>${it.type === 'synth' ? 'سینتی‌سایزر داخلی' : 'فایل شما'}</small></div>
+      <div class="nm">${it.name}<small>${src}</small></div>
       <div class="dur">${it.dur ? fmt(it.dur) : '—'}</div>
       ${it.type === 'file' ? '<button class="del" title="حذف">✕</button>' : ''}`;
     d.addEventListener('click', e => {
@@ -809,6 +948,33 @@ function renderPlaylist(){
     box.appendChild(d);
   });
 }
+
+/* ---------- کتابخانه آهنگ‌های گوشی (پل اندروید) ---------- */
+function hasDeviceBridge(){ return typeof AndroidBridge !== 'undefined'; }
+function loadDeviceLibrary(){
+  if(!hasDeviceBridge()){ toast('این قابلیت فقط در اپ اندروید فعال است'); return; }
+  try {
+    if(!AndroidBridge.hasAudioPermission()){
+      AndroidBridge.requestAudioPermission();
+      return; // نتیجه از طریق window.__devicePermResult برمی‌گردد
+    }
+    let arr = [];
+    try { arr = JSON.parse(AndroidBridge.getAudioLibrary()); } catch(e) {}
+    arr = arr.filter(t => t && t.uri);
+    PLAYER.items = PLAYER.items.filter(it => it.type !== 'device');
+    for(const t of arr) PLAYER.items.push({
+      type: 'device', name: t.title || 'بدون نام', artist: t.artist || '', uri: t.uri,
+      dur: Number(t.duration) || 0
+    });
+    renderPlaylist();
+    if(arr.length) toast(fa(arr.length) + ' آهنگ از گوشی اضافه شد');
+    else toast('آهنگی در گوشی پیدا نشد');
+  } catch(e) { toast('خطا در خواندن کتابخانه گوشی'); }
+}
+window.__devicePermResult = ok => {
+  if(ok) loadDeviceLibrary();
+  else toast('دسترسی به آهنگ‌های گوشی داده نشد');
+};
 
 /* ================================================================
    اکولایزر — ۵ لایه روی بوم
@@ -820,6 +986,7 @@ function resize(){
   W = window.innerWidth; H = window.innerHeight;
   canvas.width = W*DPR; canvas.height = H*DPR;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  applyQuality();
   initStars(); initParticles();
 }
 window.addEventListener('resize', resize);
@@ -830,6 +997,10 @@ function initStars(){
   stars = [];
   const n = Math.floor(W*H/9000);
   for(let i=0;i<n;i++) stars.push({ x:Math.random()*W, y:Math.random()*H, r:.4+Math.random()*1.4, ph:Math.random()*7, sp:.3+Math.random()*.8 });
+}
+function applyQuality(){
+  const q = QUALITY[SETTINGS.quality] || QUALITY.med;
+  MESH.rows = q.rows; MESH.cols = q.cols;
 }
 function drawBg(t, B){
   const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -1045,8 +1216,8 @@ function drawSynapse(t, B){
 let PARTS = [];
 function initParticles(){
   PARTS = [];
-  const n = Math.min(400, Math.floor(W*H/3400));
   const maxR = Math.min(W,H)*.62;
+  const n = QUALITY[SETTINGS.quality] ? QUALITY[SETTINGS.quality].parts : 330;
   for(let i=0;i<n;i++){
     PARTS.push({
       r0: 26 + Math.pow(Math.random(), .8)*maxR,
@@ -1127,12 +1298,12 @@ function ringProgFromEvent(e){
 }
 (function wireRing(){
   const hit = $('ringHit');
-  // فقط ناحیه حلقه (نه مرکز) برای جست‌وجو فعال باشد
+  // ناحیه وسیع حلقه (مرکزِ دکمه‌ها مستثنا است)
   const inBand = e => {
     const rc = $('ringSvg').getBoundingClientRect();
     const dist = Math.hypot(e.clientX - (rc.left + rc.width/2), e.clientY - (rc.top + rc.height/2));
     const R = rc.width/2;
-    return dist > R*.66 && dist < R*1.02;
+    return dist > R*.52 && dist < R*1.12;
   };
   const start = e => {
     if(!inBand(e)) return;
@@ -1159,8 +1330,17 @@ function updateRing(prog, dragging){
     th.setAttribute('cx', 150 + Math.cos(ang)*126);
     th.setAttribute('cy', 150 + Math.sin(ang)*126);
     th.setAttribute('opacity', '1');
+    // نمایش زنده زمان هدف هنگام کشیدن
+    $('tCur').textContent = fmt(seekPreview * PLAYER.dur());
   }
 }
+// پرش ۱۰ ثانیه‌ای عقب/جلو
+function skip(sec){
+  AE.init(); AE.resume();
+  PLAYER.seek(PLAYER.pos() + sec);
+}
+$('skipBack').addEventListener('click', () => skip(-10));
+$('skipFwd').addEventListener('click', () => skip(10));
 
 let lastT = performance.now()/1000, dt = 0.016, lastOrbScale = 1;
 function mainLoop(){
@@ -1179,7 +1359,7 @@ function mainLoop(){
   const d = PLAYER.dur(), p = PLAYER.pos();
   const prog = d > 0 ? p/d : 0;
   if(!seeking) updateRing(prog, false);
-  $('tCur').textContent = fmt(p);
+  if(!seeking) $('tCur').textContent = fmt(p);
   $('tDur').textContent = fmt(d);
   // تغییر مقیاس گوی فقط در صورت تغییر محسوس (جلوگیری از به‌روزرسانی هرفریم)
   const sc = 1 + B.beat*.17;
@@ -1256,6 +1436,26 @@ applyTheme(0);
 buildLayerChips();
 resize();
 renderPlaylist();
+
+// پنل تنظیمات
+$('btnSettings').addEventListener('click', () => { updateSettingsUI(); $('settingsPanel').classList.add('open'); });
+$('btnCloseSettings').addEventListener('click', () => $('settingsPanel').classList.remove('open'));
+document.querySelectorAll('.seg[data-hz]').forEach(b => b.addEventListener('click', () => setTuning(Number(b.dataset.hz))));
+document.querySelectorAll('.seg[data-q]').forEach(b => b.addEventListener('click', () => setQuality(b.dataset.q)));
+$('hzCustom').addEventListener('change', e => {
+  const v = Number(e.target.value);
+  if(v >= 400 && v <= 560) setTuning(v);
+  else { updateSettingsUI(); toast('مقدار بین ۴۰۰ تا ۵۶۰ هرتز باشد'); }
+});
+// کتابخانه گوشی — فقط در اپ اندروید
+if(hasDeviceBridge()){
+  const lb = $('btnLibrary');
+  lb.style.display = '';
+  lb.addEventListener('click', loadDeviceLibrary);
+}
+// اعمال تنظیمات ذخیره‌شده (مثلاً کوک ۴۳۲) روی پخش‌پخش‌کن فعلی
+TUNE.ratio = SETTINGS.hz / 440;
+updateSettingsUI();
 requestAnimationFrame(mainLoop);
 </script>
 </body>
