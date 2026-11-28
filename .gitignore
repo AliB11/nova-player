@@ -23,3 +23,7 @@ Thumbs.db
 
 # Kotlin logs
 .kotlin/
+
+# Desktop (Electron)
+desktop/node_modules/
+desktop/dist/

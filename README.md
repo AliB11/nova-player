@@ -14,6 +14,10 @@
 |:---:|:---:|
 | ![desktop](docs/desktop.png) | ![mobile](docs/mobile.png) |
 
+**⬇️ دانلود نسخه نصبی:**
+[![Android](https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white)](installers/NovaPlayer.apk)
+[![Windows](https://img.shields.io/badge/Windows-Setup-0078D4?logo=windows&logoColor=white)](installers/NovaPlayer-Setup-1.0.0.exe)
+
 </div>
 
 ## ✨ ویژگی‌ها
@@ -65,13 +69,28 @@ cd android
 2. روی فایل بزنید و «نصب از منابع ناشناس» را اجازه دهید
 3. **نُوا پلیر** را اجرا کنید و دکمه پخش را لمس کنید 🎵
 
+## 🖥 ساخت نصاب ویندوز
+
+اپ ویندوز با **Electron** ساخته می‌شود و خروجی آن نصاب NSIS است:
+
+```bash
+cd desktop
+npm install
+npm run dist
+# خروجی: desktop/dist/NovaPlayer-Setup-1.0.0.exe
+```
+
+در اپ ویندوز کلید **F11** حالت تمام‌صفحه را تغییر می‌دهد.
+
 ## 🗂 ساختار پروژه
 
 ```
 ├── index.html              # وب‌اپ کامل (HTML + CSS + JS خالص)
 ├── android/                # اپ اندروید WebView (Kotlin)
 │   └── app/src/main/assets/index.html
-├── docs/                   # اسکرین‌شات‌ها
+├── desktop/                # اپ ویندوز Electron (نصاب NSIS)
+├── installers/             # نسخه‌های نصبی آماده (APK + EXE)
+├── docs/                   # اسکرین‌شات‌ها و آیکون
 ├── LICENSE                 # MIT
 └── README.md
 ```
