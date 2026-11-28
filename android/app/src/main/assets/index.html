@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05010f">
+<title>نُوا — پلیر اکولایزر کیهانی</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+<style>
+:root{
+  --bg0:#05010f; --bg1:#0a0420;
+  --a1:#22d3ee; --a2:#a855f7; --a3:#f472b6;
+  --glow1:rgba(34,211,238,.55); --glow2:rgba(168,85,247,.55);
+  --txt:#e9e6ff; --txt-dim:#9a93c9;
+  --glass:rgba(14,10,34,.55); --glass-brd:rgba(168,85,247,.28);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+button{font-family:inherit;outline:none;}
+html,body{height:100%;overflow:hidden;background:var(--bg0);}
+body{
+  font-family:'Vazirmatn','Segoe UI',Tahoma,sans-serif;
+  color:var(--txt); user-select:none; -webkit-user-select:none; touch-action:manipulation;
+}
+#viz{position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:0;}
+#dropOverlay{
+  position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
+  background:rgba(5,1,15,.72); backdrop-filter:blur(6px);
+}
+#dropOverlay.show{display:flex;}
+#dropOverlay .dz{
+  border:2px dashed var(--a2); border-radius:32px 44px 36px 50px;
+  padding:34px 46px; text-align:center; color:var(--txt);
+  box-shadow:0 0 60px var(--glow2), inset 0 0 40px rgba(168,85,247,.12);
+  font-size:1.15rem; letter-spacing:.02em;
+}
+.ui{transition:opacity .6s ease, transform .6s ease;}
+body.ecstasy .ui{opacity:0 !important;pointer-events:none !important;}
+
+/* ---------- header ---------- */
+header{
+  position:fixed;top:0;left:0;right:0;z-index:30;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:calc(env(safe-area-inset-top,0px) + 14px) 18px 8px;
+}
+.brand{display:flex;align-items:center;gap:10px;}
+.brand .logo{
+  width:38px;height:38px;border-radius:46% 54% 58% 42%/55% 45% 60% 40%;
+  background:linear-gradient(135deg,var(--a1),var(--a2) 60%,var(--a3));
+  box-shadow:0 0 18px var(--glow2), 0 0 6px var(--glow1); position:relative;
+}
+.brand .logo::after{
+  content:'';position:absolute;inset:9px;border-radius:50%;
+  background:rgba(5,1,15,.85); box-shadow:inset 0 0 8px var(--glow1);
+}
+.brand h1{font-size:1.18rem;font-weight:800;letter-spacing:.03em;}
+.brand h1 span{color:var(--a1);text-shadow:0 0 12px var(--glow1);}
+.brand small{display:block;font-size:.68rem;color:var(--txt-dim);font-weight:400;}
+.hbtns{display:flex;gap:9px;}
+.ibtn{
+  width:42px;height:42px;border:1px solid var(--glass-brd);cursor:pointer;
+  background:var(--glass);backdrop-filter:blur(14px);
+  border-radius:40% 60% 52% 48%/58% 42% 60% 40%;
+  display:flex;align-items:center;justify-content:center;color:var(--txt);
+  transition:all .25s ease; box-shadow:0 4px 18px rgba(0,0,0,.35);
+}
+.ibtn:hover,.ibtn:active{border-color:var(--a2);box-shadow:0 0 16px var(--glow2);transform:translateY(-2px) rotate(3deg);}
+.ibtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+
+/* ---------- glass panel base ---------- */
+.glass{
+  background:var(--glass); backdrop-filter:blur(16px);
+  border:1px solid var(--glass-brd);
+  box-shadow:0 8px 32px rgba(0,0,0,.45), inset 0 0 24px rgba(168,85,247,.06);
+}
+
+/* ---------- layer matrix ---------- */
+#layerMatrix{
+  position:fixed;z-index:25;right:14px;top:50%;transform:translateY(-50%);
+  display:flex;flex-direction:column;gap:10px;
+}
+.chip{
+  display:flex;align-items:center;gap:8px;cursor:pointer;
+  padding:9px 13px;border-radius:24px 18px 26px 20px;
+  background:var(--glass);backdrop-filter:blur(14px);
+  border:1px solid var(--glass-brd);color:var(--txt-dim);
+  font-size:.82rem;font-weight:600;transition:all .3s ease;
+  box-shadow:0 4px 14px rgba(0,0,0,.3);
+}
+.chip .dot{width:9px;height:9px;border-radius:50%;background:#3a3462;transition:all .3s;flex-shrink:0;}
+.chip.on{color:var(--txt);border-color:var(--a1);box-shadow:0 0 14px var(--glow1), 0 4px 14px rgba(0,0,0,.3);}
+.chip.on .dot{background:var(--a1);box-shadow:0 0 10px var(--a1);}
+
+/* ---------- astrolabe console ---------- */
+#console{
+  position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);
+  left:50%;transform:translateX(-50%);z-index:28;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+}
+#trackTitle{
+  font-size:1.02rem;font-weight:700;max-width:72vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  text-shadow:0 0 14px var(--glow1);padding:2px 20px;
+}
+#ringWrap{position:relative;width:min(46vh,290px);height:min(46vh,290px);}
+#ringWrap svg{width:100%;height:100%;display:block;cursor:pointer;touch-action:none;}
+.ring-rotor{transform-origin:150px 150px;animation:spin 26s linear infinite;}
+.ring-rotor.rev{animation:spin 40s linear infinite reverse;}
+@keyframes spin{to{transform:rotate(360deg)}}
+#ringTrack{fill:none;stroke:rgba(255,255,255,.10);stroke-width:7;}
+#ringProg{fill:none;stroke:url(#gradStroke);stroke-width:7;stroke-linecap:round;
+  filter:drop-shadow(0 0 7px var(--glow1));transition:stroke-dashoffset .12s linear;}
+#ringThumb{fill:#fff;filter:drop-shadow(0 0 8px var(--a1));}
+#ringHit{fill:transparent;}
+#centerRow{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:18px;
+}
+.tbtn{
+  width:52px;height:52px;border:1px solid var(--glass-brd);cursor:pointer;
+  background:var(--glass);backdrop-filter:blur(12px);color:var(--txt);
+  border-radius:52% 48% 44% 56%/48% 58% 42% 52%;
+  display:flex;align-items:center;justify-content:center;transition:all .25s ease;
+  box-shadow:0 4px 16px rgba(0,0,0,.4);
+}
+.tbtn:hover,.tbtn:active{transform:scale(1.09);border-color:var(--a1);box-shadow:0 0 16px var(--glow1);}
+.tbtn svg{width:22px;height:22px;fill:currentColor;}
+#orb{
+  width:86px;height:86px;cursor:pointer;border:none;position:relative;
+  background:
+    radial-gradient(circle at 32% 30%, rgba(255,255,255,.85), rgba(255,255,255,0) 32%),
+    conic-gradient(from 210deg, var(--a1), var(--a2), var(--a3), var(--a1));
+  animation:blob 7s ease-in-out infinite;
+  box-shadow:0 0 34px var(--glow2), 0 0 14px var(--glow1), inset 0 -8px 22px rgba(0,0,0,.35);
+  display:flex;align-items:center;justify-content:center;color:#fff;
+}
+#orb.playing{animation-duration:3.2s;box-shadow:0 0 52px var(--glow2), 0 0 20px var(--glow1), inset 0 -8px 22px rgba(0,0,0,.35);}
+#orb svg{width:34px;height:34px;fill:rgba(5,1,15,.88);filter:drop-shadow(0 0 3px rgba(255,255,255,.6));}
+@keyframes blob{
+  0%,100%{border-radius:56% 44% 52% 48%/50% 56% 44% 50%;}
+  25%{border-radius:46% 54% 62% 38%/58% 44% 56% 42%;}
+  50%{border-radius:60% 40% 44% 56%/46% 58% 42% 54%;}
+  75%{border-radius:44% 56% 58% 42%/54% 46% 58% 46%;}
+}
+#timeRow{font-size:.86rem;color:var(--txt-dim);font-weight:500;padding:2px 6px;letter-spacing:.04em;}
+#timeRow b{color:var(--a1);font-weight:700;}
+
+/* ---------- playlist drawer ---------- */
+#drawer{
+  position:fixed;top:0;bottom:0;right:0;width:min(360px,88vw);z-index:50;
+  transform:translateX(112%);transition:transform .45s cubic-bezier(.32,.9,.35,1);
+  display:flex;flex-direction:column;border-radius:30px 0 0 26px;
+}
+#drawer.open{transform:translateX(0);}
+#drawer .head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:20px 20px 12px;
+}
+#drawer .head h2{font-size:1.05rem;font-weight:800;}
+#plist{flex:1;overflow-y:auto;padding:4px 14px;display:flex;flex-direction:column;gap:8px;}
+.pitem{
+  display:flex;align-items:center;gap:10px;padding:11px 13px;cursor:pointer;
+  border-radius:20px 14px 22px 14px;border:1px solid transparent;
+  background:rgba(255,255,255,.045);transition:all .25s ease;
+}
+.pitem:hover{background:rgba(255,255,255,.09);}
+.pitem.active{border-color:var(--a1);background:rgba(34,211,238,.09);box-shadow:0 0 14px rgba(34,211,238,.18);}
+.pitem .num{width:26px;height:26px;flex-shrink:0;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:.75rem;color:var(--txt-dim);border:1px solid var(--glass-brd);}
+.pitem.active .num{color:#04121a;background:var(--a1);border-color:var(--a1);box-shadow:0 0 10px var(--glow1);font-weight:800;}
+.pitem .nm{flex:1;min-width:0;font-size:.9rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pitem .nm small{display:block;color:var(--txt-dim);font-size:.68rem;font-weight:400;}
+.pitem .dur{font-size:.72rem;color:var(--txt-dim);}
+.pitem .del{width:26px;height:26px;border:none;background:none;color:var(--txt-dim);cursor:pointer;font-size:1rem;
+  border-radius:50%;transition:all .2s;}
+.pitem .del:hover{color:#fb7185;background:rgba(251,113,133,.12);}
+#drawer .ops{
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 18px);border-top:1px solid var(--glass-brd);
+}
+.obtn{
+  display:flex;align-items:center;gap:6px;cursor:pointer;font-size:.78rem;font-weight:600;
+  padding:8px 13px;color:var(--txt-dim);border-radius:18px 12px 20px 12px;
+  background:rgba(255,255,255,.05);border:1px solid var(--glass-brd);transition:all .25s;
+}
+.obtn.on{color:var(--txt);border-color:var(--a2);box-shadow:0 0 12px var(--glow2);}
+.obtn.primary{color:#04121a;background:linear-gradient(120deg,var(--a1),var(--a2));border:none;font-weight:800;
+  box-shadow:0 0 16px var(--glow1);}
+#volWrap{display:flex;align-items:center;gap:8px;flex:1 1 100%;padding-top:6px;}
+#volWrap svg{width:17px;height:17px;stroke:var(--txt-dim);fill:none;stroke-width:2;}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:4px;
+  background:linear-gradient(90deg,var(--a1) var(--vp,80%), rgba(255,255,255,.14) var(--vp,80%));outline:none;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:16px;height:16px;border-radius:50%;cursor:pointer;
+  background:#fff;box-shadow:0 0 10px var(--a1);
+}
+
+/* ---------- ecstasy restore ---------- */
+#restoreBtn{
+  position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);left:16px;z-index:40;
+  width:44px;height:44px;border:1px solid var(--glass-brd);cursor:pointer;color:var(--txt);
+  background:var(--glass);backdrop-filter:blur(10px);
+  border-radius:52% 48% 44% 56%/48% 58% 42% 52%;
+  display:none;align-items:center;justify-content:center;
+  box-shadow:0 0 14px var(--glow2);opacity:.75;
+}
+body.ecstasy #restoreBtn{display:flex;}
+#restoreBtn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;}
+
+/* ---------- toast ---------- */
+#toasts{position:fixed;top:calc(env(safe-area-inset-top,0px) + 66px);left:50%;transform:translateX(-50%);
+  z-index:70;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;}
+.toast{
+  padding:10px 20px;font-size:.85rem;font-weight:600;border-radius:22px 16px 24px 16px;
+  background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--glass-brd);
+  color:var(--txt);box-shadow:0 0 20px rgba(0,0,0,.4), 0 0 12px var(--glow1);
+  animation:tin .3s ease, tout .4s ease 2.6s forwards;
+}
+@keyframes tin{from{opacity:0;transform:translateY(-12px) scale(.95)}}
+@keyframes tout{to{opacity:0;transform:translateY(-8px) scale(.96)}}
+
+#fileInput{display:none;}
+#audioEl{display:none;}
+
+/* ---------- responsive ---------- */
+@media (max-width:760px){
+  #layerMatrix{
+    right:auto;left:50%;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + min(46vh,290px) + 84px);
+    transform:translateX(-50%);flex-direction:row;flex-wrap:wrap;justify-content:center;gap:7px;max-width:96vw;
+  }
+  .chip{padding:6px 10px;font-size:.72rem;border-radius:16px 12px 18px 12px;}
+  .chip .dot{width:7px;height:7px;}
+  #ringWrap{width:min(40vh,240px);height:min(40vh,240px);}
+  .tbtn{width:46px;height:46px;}
+  #orb{width:74px;height:74px;}
+  .brand small{display:none;}
+}
+@media (max-height:640px){
+  #ringWrap{width:180px;height:180px;}
+  .brand small{display:none;}
+}
+</style>
+</head>
+<body>
+<canvas id="viz"></canvas>
+
+<div id="dropOverlay"><div class="dz">🎵 فایل صوتی را همین‌جا رها کن<br><small style="color:var(--txt-dim)">MP3 · WAV · OGG</small></div></div>
+
+<header class="ui">
+  <div class="brand">
+    <div class="logo"></div>
+    <div>
+      <h1>نُوا <span>پلیر</span></h1>
+      <small>اکولایزر کیهانی ۵ لایه</small>
+    </div>
+  </div>
+  <div class="hbtns">
+    <button class="ibtn" id="btnTheme" title="تغییر بُعد بصری" aria-label="تغییر پالت رنگ">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="9.5" cy="14.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="14.5" cy="14.8" r="1.4" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button class="ibtn" id="btnEcstasy" title="حالت خلسه" aria-label="حالت خلسه">
+      <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+    <button class="ibtn" id="btnDrawer" title="لیست پخش" aria-label="لیست پخش">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2.6"/></svg>
+    </button>
+  </div>
+</header>
+
+<div id="layerMatrix" class="ui"></div>
+
+<div id="console" class="ui">
+  <div id="trackTitle">موج کوانتومی</div>
+  <div id="ringWrap">
+    <svg id="ringSvg" viewBox="0 0 300 300">
+      <defs>
+        <linearGradient id="gradStroke" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="var(--a1)"/>
+          <stop offset="100%" stop-color="var(--a2)"/>
+        </linearGradient>
+      </defs>
+      <g class="ring-rotor" opacity=".55">
+        <circle cx="150" cy="150" r="140" fill="none" stroke="var(--a2)" stroke-width=".8" stroke-dasharray="2 10" opacity=".6"/>
+        <g id="ringStars"></g>
+      </g>
+      <g class="ring-rotor rev" opacity=".4">
+        <circle cx="150" cy="150" r="112" fill="none" stroke="var(--a1)" stroke-width=".7" stroke-dasharray="14 7 3 7"/>
+      </g>
+      <circle id="ringTrack" cx="150" cy="150" r="126"/>
+      <circle id="ringProg" cx="150" cy="150" r="126" transform="rotate(-90 150 150)"/>
+      <circle id="ringThumb" cx="150" cy="150" r="7" opacity="0"/>
+      <circle id="ringHit" cx="150" cy="150" r="146"/>
+    </svg>
+    <div id="centerRow">
+      <button class="tbtn" id="btnPrev" title="قبلی" aria-label="قطعه قبلی">
+        <svg viewBox="0 0 24 24"><path d="M5 5h2.6v14H5zM19 5L8.5 12 19 19z"/></svg>
+      </button>
+      <button id="orb" title="پخش / توقف" aria-label="پخش یا توقف">
+        <svg id="orbIcon" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
+      </button>
+      <button class="tbtn" id="btnNext" title="بعدی" aria-label="قطعه بعدی">
+        <svg viewBox="0 0 24 24"><path d="M16.4 5H19v14h-2.6zM5 5l11.5 7L5 19z"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="timeRow"><b id="tCur">۰:۰۰</b> / <span id="tDur">۰:۰۰</span></div>
+</div>
+
+<aside id="drawer" class="glass ui">
+  <div class="head">
+    <h2>لیست پخش</h2>
+    <button class="ibtn" id="btnCloseDrawer" title="بستن">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div id="plist"></div>
+  <div class="ops">
+    <button class="obtn primary" id="btnAdd">
+      <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg>
+      افزودن فایل صوتی
+    </button>
+    <button class="obtn" id="btnShuffle">پخش تصادفی</button>
+    <button class="obtn" id="btnRepeat">تکرار: خاموش</button>
+    <button class="obtn" id="btnBass">تقویت بیس</button>
+    <div id="volWrap">
+      <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7"/></svg>
+      <input type="range" id="volSlider" dir="ltr" min="0" max="1" step="0.01" value="0.8">
+    </div>
+  </div>
+</aside>
+
+<button id="restoreBtn" title="بازگرداندن کنترل‌ها" aria-label="بازگرداندن کنترل‌ها">
+  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="9" stroke-dasharray="4 6"/></svg>
+</button>
+
+<div id="toasts"></div>
+<input type="file" id="fileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" multiple>
+<audio id="audioEl" playsinline></audio>
+
+<script>
+'use strict';
+/* ================================================================
+   نُوا — پلیر اکولایزر کیهانی تمام‌صفحه
+   ================================================================ */
+
+/* ---------- ابزارهای عمومی ---------- */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.min(b, Math.max(a,v));
+const lerp = (a,b,k) => a + (b-a)*k;
+const FA = '۰۱۲۳۴۵۶۷۸۹';
+const fa = n => String(n).replace(/\d/g, d => FA[d]);
+const fmt = s => { s = Math.max(0, Math.floor(s||0)); return fa(Math.floor(s/60)) + ':' + fa(String(s%60).padStart(2,'0')); };
+const hexA = (hex, a) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+};
+function toast(msg){
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  $('toasts').appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+/* ---------- تم‌های رنگی ---------- */
+const THEMES = [
+  { name:'کوانتومی فیروزه‌ای', bg0:'#05010f', bg1:'#0a0420', a1:'#22d3ee', a2:'#a855f7', a3:'#f472b6' },
+  { name:'ماگمای خورشیدی',    bg0:'#0f0205', bg1:'#1c0702', a1:'#f97316', a2:'#ef4444', a3:'#fbbf24' },
+  { name:'زیست‌تاب زمردی',    bg0:'#010a06', bg1:'#03130b', a1:'#34d399', a2:'#10b981', a3:'#a3e635' },
+  { name:'فرابنفش کیهانی',    bg0:'#060314', bg1:'#120629', a1:'#818cf8', a2:'#c084fc', a3:'#f0abfc' },
+];
+let themeIdx = 0;
+let PAL = THEMES[0];
+function applyTheme(i){
+  themeIdx = i % THEMES.length; PAL = THEMES[themeIdx];
+  const r = document.documentElement.style;
+  r.setProperty('--bg0', PAL.bg0); r.setProperty('--bg1', PAL.bg1);
+  r.setProperty('--a1', PAL.a1); r.setProperty('--a2', PAL.a2); r.setProperty('--a3', PAL.a3);
+  r.setProperty('--glow1', hexA(PAL.a1,.55)); r.setProperty('--glow2', hexA(PAL.a2,.55));
+  document.querySelector('meta[name=theme-color]').setAttribute('content', PAL.bg0);
+  buildRingStars();
+}
+function buildRingStars(){
+  const g = $('ringStars'); g.innerHTML = '';
+  for(let k=0;k<10;k++){
+    const ang = (k/10)*Math.PI*2, r = 140;
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx', 150 + Math.cos(ang)*r); c.setAttribute('cy', 150 + Math.sin(ang)*r);
+    c.setAttribute('r', k%3 ? 1.6 : 2.6); c.setAttribute('fill', PAL.a3);
+    c.setAttribute('opacity', .85);
+    g.appendChild(c);
+  }
+}
+
+/* ================================================================
+   موتور صدا — Web Audio API
+   ================================================================ */
+const AE = {
+  ctx:null, analyser:null, master:null, bassF:null, synthBus:null, drumBus:null, leadBus:null, delay:null, delayWet:null,
+  mediaSrc:null, freq:null, wave:null,
+  bands:{ sub:0, bass:0, mid:0, treble:0, level:0 },
+  beat:0, bassHist:[], histIdx:0, lastBeat:0, idleT:0,
+  init(){
+    if(this.ctx) return;
+    const C = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new C();
+    const x = this.ctx;
+    this.bassF = x.createBiquadFilter(); this.bassF.type='lowshelf'; this.bassF.frequency.value=160; this.bassF.gain.value=0;
+    this.master = x.createGain(); this.master.gain.value = parseFloat($('volSlider').value);
+    this.analyser = x.createAnalyser(); this.analyser.fftSize = 2048; this.analyser.smoothingTimeConstant = .78;
+    this.bassF.connect(this.master); this.master.connect(this.analyser); this.analyser.connect(x.destination);
+    this.synthBus = x.createGain(); this.synthBus.gain.value = .85; this.synthBus.connect(this.bassF);
+    this.drumBus  = x.createGain(); this.drumBus.gain.value = .95; this.drumBus.connect(this.bassF);
+    this.leadBus  = x.createGain(); this.leadBus.gain.value = .5;
+    this.leadBus.connect(this.bassF);
+    // دیلی فضایی برای پیلوت
+    this.delay = x.createDelay(1.2); this.delay.delayTime.value = .375;
+    const fb = x.createGain(); fb.gain.value = .34;
+    this.delayWet = x.createGain(); this.delayWet.gain.value = .3;
+    this.leadBus.connect(this.delay); this.delay.connect(fb); fb.connect(this.delay);
+    this.delay.connect(this.delayWet); this.delayWet.connect(this.bassF);
+    this.freq = new Uint8Array(this.analyser.frequencyBinCount);
+    this.wave = new Uint8Array(this.analyser.fftSize);
+    this.bassHist = new Array(48).fill(0);
+    // زمان‌بند سینتی‌سایزر
+    setInterval(() => SYNTH.tick(), 50);
+  },
+  resume(){ if(this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+  setVol(v){ if(this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, .05); },
+  setBass(on){ if(this.bassF) this.bassF.gain.setTargetAtTime(on ? 9.5 : 0, this.ctx.currentTime, .12); },
+  setDelayTime(d){ if(this.delay) this.delay.delayTime.setTargetAtTime(d, this.ctx.currentTime, .1); },
+  ensureMedia(el){
+    AE.init();
+    if(!this.mediaSrc){ this.mediaSrc = this.ctx.createMediaElementSource(el); this.mediaSrc.connect(this.bassF); }
+  },
+  update(dt, tNow){
+    const B = this.bands;
+    const playing = SYNTH.playing || (MEDIA.audio && !MEDIA.audio.paused && MEDIA.audio.readyState >= 2 && !MEDIA.audio.ended);
+    if(!this.ctx || !playing){
+      // حالت ایده‌آل پیش از پخش — نفس‌کشیدن آرام صحنه
+      this.idleT += dt;
+      const w = (k, sp, ph) => .5 + .5*Math.sin(this.idleT*sp + ph);
+      B.sub = .10*w(0,1.1,0)*w(0,.7,1); B.bass = .12*w(0,.9,2); B.mid = .14*w(0,1.3,4); B.treble = .10*w(0,1.7,1);
+      B.level = (B.sub+B.bass+B.mid+B.treble)/4; this.beat *= Math.exp(-dt*6);
+      return;
+    }
+    this.analyser.getByteFrequencyData(this.freq);
+    this.analyser.getByteTimeDomainData(this.wave);
+    const sr = this.ctx.sampleRate, binHz = sr / this.analyser.fftSize;
+    const bi = hz => clamp(Math.round(hz/binHz), 1, this.freq.length-1);
+    const avg = (f0, f1) => {
+      let a = bi(f0), b = bi(f1), s = 0;
+      for(let i=a;i<=b;i++) s += this.freq[i];
+      return (s/(b-a+1))/255;
+    };
+    const k = 1 - Math.exp(-dt*14);
+    B.sub    = lerp(B.sub,    avg(25, 60)  *1.5, k);
+    B.bass   = lerp(B.bass,   avg(60, 250) *1.35, k);
+    B.mid    = lerp(B.mid,    avg(250,2000)*1.6,  k);
+    B.treble = lerp(B.treble, avg(2000,9000)*2.6, k);
+    B.level  = lerp(B.level, (B.sub+B.bass+B.mid+B.treble)/4, k);
+    // تشخیص ضرب
+    const hAvg = this.bassHist.reduce((a,b)=>a+b,0)/this.bassHist.length;
+    this.bassHist[this.histIdx = (this.histIdx+1)%this.bassHist.length] = B.bass;
+    if(B.bass > hAvg*1.32 && B.bass > .22 && tNow - this.lastBeat > .24){ this.beat = 1; this.lastBeat = tNow; }
+    else this.beat *= Math.exp(-dt*6.5);
+  }
+};
+
+/* ================================================================
+   سینتی‌سایزر — ۳ قطعه فضایی داخلی
+   ================================================================ */
+function mtof(m){ return 440*Math.pow(2,(m-69)/12); }
+function seeded(seed){ let s = seed>>>0; return () => { s = (s*1664525 + 1013904223)>>>0; return s/4294967296; }; }
+
+function buildTrack(def){
+  const r = seeded(def.seed), steps = def.bars*16;
+  const t = Object.assign({}, def, { steps, stepDur: 60/def.bpm/4, kick:new Array(steps).fill(0), hat:new Array(steps).fill(0),
+    bass:new Array(steps).fill(0), arp:new Array(steps).fill(0), lead:new Array(steps).fill(0), pad:null, padLen:0 });
+  const roots = def.roots; // آکورد هر میزان
+  t.pad = roots.map(rt => def.padType === 'min' ? [rt, rt+3, rt+7, rt+12] : [rt, rt+4, rt+7, rt+12]);
+  for(let bar=0; bar<def.bars; bar++){
+    const b0 = bar*16, root = roots[bar % roots.length], sc = def.scale;
+    for(let i=0;i<16;i++){
+      const g = b0+i;
+      // کیک
+      if(def.kickPat.includes(i)) t.kick[g] = i===def.kickPat[0] ? 1 : .85;
+      // های‌هت
+      if(def.hatOpen.includes(i)) t.hat[g] = 2;
+      else if(i%2===1 || (def.hatGhost && r()<.3)) t.hat[g] = .45 + r()*.4;
+      // بیس
+      if(def.bassPat.includes(i)){
+        const oct = (r()<.22 && def.style!=='dream') ? 12 : 0;
+        const fifth = (r()<.15) ? 7 : 0;
+        t.bass[g] = root + oct + fifth;
+      }
+      // آرپژ
+      if(def.style!=='dream' ? (i%2===0 || r()<.35) : r()<.4){
+        t.arp[g] = sc[Math.floor(r()*sc.length)] + 12;
+      }
+      // لید (هر ۴ میزان یک ملودی)
+      if(bar%4===3 && def.leadPat.includes(i) && r()<.8){
+        t.lead[g] = sc[Math.floor(r()*sc.length)] + 24;
+      }
+    }
+  }
+  return t;
+}
+
+const SCALE_AM  = [57,60,62,64,67,69,72,74,76,79]; // لا مینور پنتاتونیک+
+const SCALE_FSM = [54,57,59,61,64,66,69,71,73,78]; // فا دیز مینور
+const SCALE_DD  = [50,53,55,57,60,62,64,65,67,72]; // ردورین
+
+const TRACK_DEFS = [
+  { id:'s1', type:'synth', name:'موج کوانتومی', bpm:100, bars:4, loops:14, seed:9127, style:'ambient',
+    roots:[45,41,48,43], padType:'min', scale:SCALE_AM,
+    kickPat:[0,10], hatOpen:[14], hatGhost:true, bassPat:[0,6,8,14], leadPat:[0,3,6,10,12] },
+  { id:'s2', type:'synth', name:'دروازه ستارگان', bpm:124, bars:4, loops:16, seed:44231, style:'drive',
+    roots:[42,38,45,40], padType:'min', scale:SCALE_FSM,
+    kickPat:[0,4,8,12], hatOpen:[6,14], hatGhost:true, bassPat:[0,2,4,6,8,10,12,14], leadPat:[0,2,5,7,10,13] },
+  { id:'s3', type:'synth', name:'گردباد بنفش', bpm:92, bars:4, loops:14, seed:77813, style:'dream',
+    roots:[38,43,46,48], padType:'min', scale:SCALE_DD,
+    kickPat:[0,10], hatOpen:[8], hatGhost:false, bassPat:[0,7,8], leadPat:[0,4,8,11] },
+];
+TRACK_DEFS.forEach(d => d.track = buildTrack(d));
+
+const SYNTH = {
+  cur:null, curDef:null, playing:false, startT:0, pausedAt:0, nextStep:0, nextTime:0, nodes:[],
+  load(def){
+    if(AE.ctx) this.killNodes();
+    this.cur = def.track; this.curDef = def;
+  },
+  dur(){ return this.cur ? this.cur.loops*this.cur.steps*this.cur.stepDur : 0; },
+  stepDur(){ return this.cur.stepDur; },
+  pos(){ return this.playing ? this.pausedAt + (AE.ctx.currentTime - this.startT) : this.pausedAt; },
+  play(){
+    if(!this.cur) return;
+    AE.init(); AE.resume();
+    AE.setDelayTime(60/this.curDef.bpm*.75);
+    this.playing = true;
+    this.startT = AE.ctx.currentTime;
+    this.nextStep = Math.ceil(this.pausedAt/this.cur.stepDur - 1e-9);
+    this.nextTime = this.startT + (this.nextStep*this.cur.stepDur - this.pausedAt);
+  },
+  pause(){
+    if(!this.playing) return;
+    this.pausedAt = this.pos(); this.playing = false; this.killNodes();
+  },
+  seek(p){
+    const was = this.playing;
+    if(was){ this.playing = false; this.killNodes(); }
+    this.pausedAt = clamp(p, 0, Math.max(0, this.dur()-.05));
+    if(was) this.play();
+  },
+  killNodes(){
+    if(!AE.ctx) return;
+    const now = AE.ctx.currentTime;
+    for(const n of this.nodes){
+      try{ n.g.gain.cancelScheduledValues(now); n.g.gain.setValueAtTime(0, now); n.o.stop(now+.06); }catch(e){}
+    }
+    this.nodes = [];
+  },
+  reg(o, g, end){ this.nodes.push({o,g}); if(this.nodes.length > 300) this.nodes.splice(0, 120); },
+  tick(){
+    if(!this.playing || !this.cur || !AE.ctx) return;
+    const ahead = AE.ctx.currentTime + (document.hidden ? 1.25 : .14);
+    let guard = 0;
+    while(this.nextTime < ahead && guard++ < 200){
+      const i = this.nextStep % this.cur.steps;
+      scheduleStep(this.cur, i, this.nextTime);
+      this.nextStep++; this.nextTime += this.cur.stepDur;
+    }
+  }
+};
+
+function scheduleStep(tr, i, t){
+  const x = AE.ctx;
+  const v = tr.kick[i]; if(v) kick(t, v);
+  const h = tr.hat[i]; if(h) hat(t, h===2);
+  const bn = tr.bass[i]; if(bn) bassNote(t, mtof(bn), tr.stepDur*1.7);
+  const an = tr.arp[i]; if(an) arpNote(t, mtof(an), .09 + Math.random()*.05);
+  const ln = tr.lead[i]; if(ln) leadNote(t, mtof(ln), tr.stepDur*2.2);
+  if(i % 16 === 0){
+    const ch = tr.pad[Math.floor(i/16) % tr.pad.length];
+    padChord(t, ch, tr.stepDur*16*1.05);
+  }
+}
+function trackReg(o, g, end){ SYNTH.reg(o, g, end); }
+
+function kick(t, v){
+  const x = AE.ctx, o = x.createOscillator(), g = x.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(165, t);
+  o.frequency.exponentialRampToValueAtTime(42, t+.11);
+  g.gain.setValueAtTime(.95*v, t);
+  g.gain.exponentialRampToValueAtTime(.001, t+.26);
+  o.connect(g); g.connect(AE.drumBus); o.start(t); o.stop(t+.3);
+  trackReg(o, g, t+.3);
+}
+let noiseBuf = null;
+function getNoise(){
+  if(noiseBuf) return noiseBuf;
+  const x = AE.ctx, b = x.createBuffer(1, x.sampleRate*.5, x.sampleRate), d = b.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+  return noiseBuf = b;
+}
+function hat(t, open){
+  const x = AE.ctx, s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain();
+  s.buffer = getNoise(); f.type = 'highpass'; f.frequency.value = 7200;
+  const dur = open ? .22 : .05;
+  g.gain.setValueAtTime(open ? .16 : .1, t);
+  g.gain.exponentialRampToValueAtTime(.001, t+dur);
+  s.connect(f); f.connect(g); g.connect(AE.drumBus); s.start(t, Math.random()*.3); s.stop(t+dur+.02);
+  trackReg(s, g, t+dur);
+}
+function bassNote(t, f, dur){
+  const x = AE.ctx, o = x.createOscillator(), fl = x.createBiquadFilter(), g = x.createGain();
+  o.type = 'sawtooth'; o.frequency.value = f;
+  fl.type = 'lowpass'; fl.frequency.setValueAtTime(500, t); fl.frequency.exponentialRampToValueAtTime(140, t+dur);
+  fl.Q.value = 6;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.5, t+.012);
+  g.gain.exponentialRampToValueAtTime(.001, t+dur);
+  o.connect(fl); fl.connect(g); g.connect(AE.synthBus); o.start(t); o.stop(t+dur+.05);
+  trackReg(o, g, t+dur);
+}
+function arpNote(t, f, dur){
+  const x = AE.ctx, o = x.createOscillator(), fl = x.createBiquadFilter(), g = x.createGain();
+  o.type = 'square'; o.frequency.value = f;
+  fl.type = 'lowpass'; fl.frequency.value = 1800 + f*1.2; fl.Q.value = 2;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.14, t+.008);
+  g.gain.exponentialRampToValueAtTime(.001, t+dur);
+  o.connect(fl); fl.connect(g); g.connect(AE.leadBus); o.start(t); o.stop(t+dur+.03);
+  trackReg(o, g, t+dur);
+}
+function leadNote(t, f, dur){
+  const x = AE.ctx, g = x.createGain(), fl = x.createBiquadFilter();
+  fl.type = 'lowpass'; fl.frequency.value = 4200; fl.Q.value = 1.4;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.13, t+.02);
+  g.gain.exponentialRampToValueAtTime(.001, t+dur);
+  for(const det of [-6, 6]){
+    const o = x.createOscillator();
+    o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
+    o.connect(fl); o.start(t); o.stop(t+dur+.05);
+    trackReg(o, g, t+dur);
+  }
+  fl.connect(g); g.connect(AE.leadBus);
+}
+function padChord(t, notes, dur){
+  const x = AE.ctx;
+  for(const n of notes){
+    const o = x.createOscillator(), fl = x.createBiquadFilter(), g = x.createGain();
+    o.type = 'sawtooth'; o.frequency.value = mtof(n); o.detune.value = (Math.random()*10-5);
+    fl.type = 'lowpass'; fl.frequency.value = 760;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(.055, t+dur*.3);
+    g.gain.setValueAtTime(.055, t+dur*.75);
+    g.gain.linearRampToValueAtTime(0, t+dur);
+    o.connect(fl); fl.connect(g); g.connect(AE.synthBus);
+    o.start(t); o.stop(t+dur+.05);
+    trackReg(o, g, t+dur);
+  }
+}
+
+/* ================================================================
+   پخش فایل‌های صوتی
+   ================================================================ */
+const MEDIA = {
+  audio:null, url:null, item:null,
+  init(){
+    if(this.audio) return;
+    this.audio = $('audioEl');
+    this.audio.addEventListener('loadedmetadata', () => {
+      const it = PLAYER.items[PLAYER.cur];
+      if(it && it.type === 'file'){ it.dur = this.audio.duration; renderPlaylist(); }
+    });
+    this.audio.addEventListener('ended', () => PLAYER.onEnd());
+    this.audio.addEventListener('error', () => toast('خطا در پخش فایل صوتی'));
+  },
+  load(item){
+    this.init();
+    if(this.url) URL.revokeObjectURL(this.url);
+    this.url = URL.createObjectURL(item.file);
+    AE.ensureMedia(this.audio);
+    this.audio.src = this.url;
+    this.item = item;
+  }
+};
+
+/* ================================================================
+   پلیر — نما (Facade)
+   ================================================================ */
+const PLAYER = {
+  items: TRACK_DEFS.map(d => ({ type:'synth', name:d.name, def:d, dur: d.loops*d.bars*16*(60/d.bpm/4) })),
+  cur:0, playing:false, shuffle:false, repeat:0, // 0 خاموش، 1 همه، 2 یکی
+  item(){ return this.items[this.cur]; },
+  dur(){ const it = this.item(); return it.type === 'synth' ? it.def.track.loops*it.def.track.steps*it.def.track.stepDur : (it.dur || 0); },
+  pos(){ const it = this.item(); return it.type === 'synth' ? SYNTH.pos() : (MEDIA.audio ? MEDIA.audio.currentTime : 0); },
+  play(i){
+    if(i !== undefined) this.cur = i;
+    const it = this.item();
+    MEDIA.init();
+    // توقف حالت دیگر
+    if(it.type === 'synth'){ if(MEDIA.audio) MEDIA.audio.pause(); SYNTH.load(it.def); SYNTH.pausedAt = 0; SYNTH.play(); }
+    else { SYNTH.pause(); MEDIA.load(it); MEDIA.audio.play().catch(()=>toast('پخش فایل ممکن نشد')); }
+    this.playing = true;
+    $('trackTitle').textContent = it.name;
+    $('orb').classList.add('playing');
+    $('orbIcon').innerHTML = '<path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.6z"/>';
+    renderPlaylist();
+  },
+  toggle(){
+    AE.init(); AE.resume();
+    if(this.playing){ this.pause(); }
+    else {
+      const it = this.item();
+      if(it.type === 'synth'){
+        // بارگذاری تنبل: اگر قطعه سینتی هنوز لود نشده، اول لود کن
+        if(SYNTH.curDef !== it.def){ SYNTH.load(it.def); SYNTH.pausedAt = 0; }
+        SYNTH.play();
+      }
+      else {
+        // ادامه از همان لحظه توقف — فقط اگر همان قطعه بارگذاری شده باشد
+        if(MEDIA.item === it && MEDIA.audio && MEDIA.audio.src){
+          MEDIA.audio.play().catch(()=>toast('پخش فایل ممکن نشد'));
+        } else {
+          MEDIA.load(it);
+          MEDIA.audio.play().catch(()=>toast('پخش فایل ممکن نشد'));
+        }
+      }
+      this.playing = true; $('orb').classList.add('playing');
+      $('orbIcon').innerHTML = '<path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.6z"/>';
+    }
+  },
+  pause(){
+    const it = this.item();
+    if(it.type === 'synth') SYNTH.pause(); else MEDIA.audio.pause();
+    this.playing = false; $('orb').classList.remove('playing');
+    $('orbIcon').innerHTML = '<path d="M8 5.5v13l11-6.5z"/>';
+  },
+  seek(p){
+    const it = this.item(), d = this.dur();
+    p = clamp(p, 0, Math.max(0, d-.05));
+    if(it.type === 'synth') SYNTH.seek(p); else if(MEDIA.audio) MEDIA.audio.currentTime = p;
+  },
+  next(auto){
+    const n = this.items.length;
+    if(this.repeat === 2 && auto){ this.seek(0); if(!this.playing) this.toggle(); return; }
+    let idx;
+    if(this.shuffle && n > 1){ do{ idx = Math.floor(Math.random()*n); }while(idx === this.cur); }
+    else idx = (this.cur+1) % n;
+    if(!auto && idx === 0 && this.repeat === 0 && !this.shuffle){ /* رفتن به ابتدا مجاز */ }
+    this.play(idx);
+  },
+  prev(){
+    if(this.pos() > 3){ this.seek(0); return; }
+    const n = this.items.length;
+    let idx = this.shuffle && n > 1 ? Math.floor(Math.random()*n) : (this.cur-1+n)%n;
+    this.play(idx);
+  },
+  onEnd(){
+    if(this.repeat === 2){ this.seek(0); MEDIA.audio.play().catch(()=>{}); return; }
+    const wasPlaying = this.playing;
+    if(this.repeat === 0 && this.cur === this.items.length-1 && !this.shuffle){
+      this.pause(); this.seek(0); return;
+    }
+    this.next(true);
+    if(!wasPlaying) this.pause();
+  },
+  addFiles(files){
+    let added = 0;
+    for(const f of files){
+      if(!/audio|mp3|wav|ogg|m4a|flac/i.test(f.type + f.name)) continue;
+      this.items.push({ type:'file', name:f.name.replace(/\.[^.]+$/,''), file:f, dur:0 });
+      added++;
+    }
+    if(!added){ toast('فایل صوتی معتبری پیدا نشد'); return; }
+    toast(added === 1 ? 'یک قطعه اضافه شد' : fa(added) + ' قطعه اضافه شد');
+    renderPlaylist();
+    if(!this.playing){ this.play(this.items.length - added); }
+  },
+  remove(i){
+    const it = this.items[i];
+    if(it.type !== 'file') return;
+    const wasCur = i === this.cur;
+    this.items.splice(i, 1);
+    if(wasCur){
+      this.pause();
+      if(this.items.length){ this.play(Math.min(i, this.items.length-1)); }
+      else { this.cur = 0; $('trackTitle').textContent = 'لیست خالی است'; }
+    } else if(i < this.cur) this.cur--;
+    renderPlaylist();
+  }
+};
+
+/* ---------- رندر لیست پخش ---------- */
+function renderPlaylist(){
+  const box = $('plist'); box.innerHTML = '';
+  PLAYER.items.forEach((it, i) => {
+    const d = document.createElement('div');
+    d.className = 'pitem' + (i === PLAYER.cur ? ' active' : '');
+    d.innerHTML = `
+      <div class="num">${i === PLAYER.cur && PLAYER.playing ? '▶' : fa(i+1)}</div>
+      <div class="nm">${it.name}<small>${it.type === 'synth' ? 'سینتی‌سایزر داخلی' : 'فایل شما'}</small></div>
+      <div class="dur">${it.dur ? fmt(it.dur) : '—'}</div>
+      ${it.type === 'file' ? '<button class="del" title="حذف">✕</button>' : ''}`;
+    d.addEventListener('click', e => {
+      if(e.target.classList.contains('del')){ PLAYER.remove(i); return; }
+      PLAYER.play(i);
+    });
+    box.appendChild(d);
+  });
+}
+
+/* ================================================================
+   اکولایزر — ۵ لایه روی بوم
+   ================================================================ */
+const canvas = $('viz'), ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W*DPR; canvas.height = H*DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  initStars(); initParticles();
+}
+window.addEventListener('resize', resize);
+
+/* ستاره‌های پس‌زمینه */
+let stars = [];
+function initStars(){
+  stars = [];
+  const n = Math.floor(W*H/9000);
+  for(let i=0;i<n;i++) stars.push({ x:Math.random()*W, y:Math.random()*H, r:.4+Math.random()*1.4, ph:Math.random()*7, sp:.3+Math.random()*.8 });
+}
+function drawBg(t, B){
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, PAL.bg1); g.addColorStop(1, PAL.bg0);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for(const s of stars){
+    const a = .18 + .5*(.5+.5*Math.sin(t*s.sp + s.ph));
+    ctx.fillStyle = hexA(PAL.a3, a*.8);
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill();
+  }
+}
+
+/* نشانگر ماوس / لمس */
+const PTR = { x:.5, y:.5, active:0, tx:.5, ty:.5 };
+window.addEventListener('pointermove', e => {
+  PTR.x = e.clientX/W; PTR.y = e.clientY/H; PTR.active = 1;
+}, { passive:true });
+window.addEventListener('pointerdown', e => {
+  AE.init(); AE.resume();
+  if(e.target.closest && e.target.closest('button, input, .pitem, #drawer, #ringWrap')) return;
+  PTR.x = e.clientX/W; PTR.y = e.clientY/H; PTR.active = 1;
+}, { passive:true });
+window.addEventListener('pointerleave', () => PTR.active = 0);
+
+/* ---------- لایه ۱: شبکه هذلولی فضا-زمان ---------- */
+const WAVE_DUMMY = new Uint8Array(2048).fill(128);
+const MESH = { rows:22, cols:32, pts:[] };
+function drawMesh(t, B){
+  const wf = AE.wave || WAVE_DUMMY;
+  const horizon = H*.40, cx = W*.5;
+  const s = PTR.active;
+  const mx = PTR.x*W, my = PTR.y*H;
+  MESH.pts.length = 0;
+  for(let j=0;j<MESH.rows;j++){
+    const p = j/(MESH.rows-1);
+    const rowPts = [];
+    const halfW = lerp(W*.10, W*.88, Math.pow(p,1.35));
+    const yBase = horizon + (H - horizon + 46)*Math.pow(p, 1.72);
+    const wSamp = (wf[Math.floor(p*(wf.length-1))] || 128)/128 - 1;
+    const amp = (7 + B.bass*52) * (.25 + p);
+    for(let i=0;i<MESH.cols;i++){
+      const u = i/(MESH.cols-1) - .5;
+      let x = cx + u*2*halfW, y = yBase;
+      y += Math.sin(p*9 - t*3.4)*amp + wSamp*amp*.7;
+      const dx = mx - x, dy = my - y;
+      const d2 = dx*dx + dy*dy, sig = 180;
+      const pull = Math.exp(-d2/(2*sig*sig))*s;
+      x += dx*.24*pull; y += dy*.16*pull + Math.sin(Math.sqrt(d2)*.028 - t*5)*16*pull;
+      rowPts.push([x, y]);
+    }
+    MESH.pts.push(rowPts);
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  // خطوط افقی
+  for(let j=0;j<MESH.rows;j++){
+    const p = j/(MESH.rows-1);
+    ctx.strokeStyle = hexA(p < .5 ? PAL.a1 : PAL.a2, .10 + p*.30 + B.level*.22);
+    ctx.lineWidth = .8 + p*1.5;
+    ctx.beginPath();
+    MESH.pts[j].forEach(([x,y], i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.stroke();
+  }
+  // خطوط عمودی
+  ctx.lineWidth = .9;
+  for(let i=0;i<MESH.cols;i++){
+    ctx.strokeStyle = hexA(PAL.a1, .07 + B.level*.12);
+    ctx.beginPath();
+    for(let j=0;j<MESH.rows;j++){ const [x,y] = MESH.pts[j][i]; j ? ctx.lineTo(x,y) : ctx.moveTo(x,y); }
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- لایه ۲: ابرفرمول بیگانه ---------- */
+const SF = { m:8, rot:0 };
+function superR(th, m, n1, n2, n3){
+  const a = Math.pow(Math.abs(Math.cos(m*th/4)), n2);
+  const b = Math.pow(Math.abs(Math.sin(m*th/4)), n3);
+  return Math.pow(a + b, -1/n1);
+}
+function drawSuper(t, B){
+  const cx = W/2, cy = H*.44, cx2 = W/2, cy2 = H*.44;
+  const mT = 4 + Math.round(B.bass*6)*2;
+  SF.m += (mT - SF.m)*.06;
+  const mDraw = Math.round(SF.m); // تقارن صحیح برای بسته‌شدن کامل شکل
+  const n1 = .35 + B.sub*2.0, n2 = 1.7 - B.mid*.9 + .3*Math.sin(t*.21), n3 = 1.7 + B.treble*.7;
+  const R = Math.min(W,H)*.30*(1 + B.level*.18);
+  SF.rot += dt*(.15 + B.bass*.5);
+  ctx.globalCompositeOperation = 'lighter';
+  for(const [rot, col, lw] of [[SF.rot, PAL.a1, 2.1], [SF.rot + Math.PI/mDraw, PAL.a3, 1.2]]){
+    ctx.beginPath();
+    for(let a=0; a<=Math.PI*2+.02; a+=.018){
+      const r = R*.88*superR(a, mDraw, n1, n2, n3);
+      const x = cx + Math.cos(a + rot)*r, y = cy + Math.sin(a + rot)*r*.92;
+      a === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+    const gr = ctx.createRadialGradient(cx, cy, R*.1, cx, cy, R*1.15);
+    gr.addColorStop(0, hexA(PAL.a2, .16 + B.sub*.2)); gr.addColorStop(1, hexA(PAL.a2, 0));
+    ctx.fillStyle = gr; ctx.fill();
+    ctx.strokeStyle = hexA(col, .55 + B.bass*.35); ctx.lineWidth = lw;
+    ctx.stroke();
+  }
+  // هسته مرکزی تپنده
+  const cr = Math.min(W,H)*.045*(1 + B.sub*1.6);
+  const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr*2.4);
+  cg.addColorStop(0, hexA(PAL.a3, .8)); cg.addColorStop(1, hexA(PAL.a3, 0));
+  ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx, cy, cr*2.4, 0, 7); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- لایه ۳: ماندالای مقدس ---------- */
+function drawMandala(t, B){
+  const cx = W/2, cy = H*.44, N = 12;
+  const R0 = Math.min(W,H)*.36;
+  ctx.globalCompositeOperation = 'lighter';
+  const bandCycle = [B.sub, B.bass, B.mid, B.treble, B.mid, B.bass];
+  for(let i=0;i<6;i++){
+    const bd = bandCycle[i];
+    const rr = R0*(.20 + .135*i)*(1 + bd*.22);
+    const dir = i%2 ? 1 : -1;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(t*.14*dir*(1 + bd));
+    ctx.setLineDash([rr*.16, rr*.085]);
+    ctx.strokeStyle = hexA(i%2 ? PAL.a1 : PAL.a2, .16 + bd*.55);
+    ctx.lineWidth = 1 + bd*2.4;
+    ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.setLineDash([]);
+  // گلبرگ‌های کالیدوسکوپی
+  const petals = 1 + Math.floor(B.mid*2);
+  for(let k=0;k<N;k++){
+    const ang = (k/N)*Math.PI*2 + t*.1;
+    const len = R0*(.34 + B.mid*.42), wdt = R0*.11*(1 + B.treble);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(len*.45, -wdt, len, 0);
+    ctx.quadraticCurveTo(len*.45, wdt, 0, 0);
+    ctx.strokeStyle = hexA(k%2 ? PAL.a3 : PAL.a1, .30 + B.mid*.4);
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    if(petals > 1){
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(len*.3, -wdt*.7, len*.62, 0);
+      ctx.quadraticCurveTo(len*.3, wdt*.7, 0, 0);
+      ctx.strokeStyle = hexA(PAL.a2, .35 + B.bass*.35);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // هسته چندضلعی چرخان معکوس
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(-t*.3);
+  ctx.beginPath();
+  const sides = 6, rr = R0*.13*(1 + B.bass*.5);
+  for(let i=0;i<=sides;i++){
+    const a = i/sides*Math.PI*2;
+    const x = Math.cos(a)*rr, y = Math.sin(a)*rr;
+    i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+  }
+  ctx.strokeStyle = hexA(PAL.a3, .5 + B.bass*.4); ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.restore();
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- لایه ۴: شبکه سیناپس سه‌بعدی ---------- */
+const SYN3D = { pts:[], edges:[], ry:0 };
+(function initSyn(){
+  const n = 88, GA = Math.PI*(3 - Math.sqrt(5));
+  for(let i=0;i<n;i++){
+    const y = 1 - (i/(n-1))*2, rr = Math.sqrt(1 - y*y), th = GA*i;
+    SYN3D.pts.push({ x:Math.cos(th)*rr*(0.85+Math.random()*.3), y:y*(0.85+Math.random()*.3), z:Math.cos(th+1.1)*rr*(0.85+Math.random()*.3) });
+  }
+  for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){
+    const a = SYN3D.pts[i], b = SYN3D.pts[j];
+    const d = Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z);
+    if(d < .60) SYN3D.edges.push([i, j, d]);
+  }
+})();
+function drawSynapse(t, B){
+  const cx = W/2, cy = H*.44;
+  const scale = Math.min(W,H)*.27*(1 + B.treble*.5);
+  const f = 2.3;
+  SYN3D.ry += dt*(.3 + B.treble*.9);
+  const ry = SYN3D.ry, rx = .35 + .18*Math.sin(t*.1);
+  const proj = SYN3D.pts.map(p => {
+    let x = p.x*Math.cos(ry) - p.z*Math.sin(ry);
+    let z = p.x*Math.sin(ry) + p.z*Math.cos(ry);
+    let y = p.y*Math.cos(rx) - z*Math.sin(rx); z = p.y*Math.sin(rx) + z*Math.cos(rx);
+    const pr = f/(f - z);
+    return [cx + x*pr*scale, cy + y*pr*scale*.92, pr];
+  });
+  ctx.globalCompositeOperation = 'lighter';
+  for(const [i, j, d] of SYN3D.edges){
+    const a = proj[i], b = proj[j];
+    const al = (1 - d/.60)*(.16 + B.treble*.6)*Math.min(a[2], b[2]);
+    ctx.strokeStyle = hexA(PAL.a2, al);
+    ctx.lineWidth = .8;
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  }
+  for(const [sx, sy, pr] of proj){
+    const r = (1.2 + B.treble*2.6)*pr;
+    ctx.fillStyle = hexA(PAL.a1, .75*pr);
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fill();
+    ctx.fillStyle = hexA(PAL.a1, .14*pr);
+    ctx.beginPath(); ctx.arc(sx, sy, r*3.2, 0, 7); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- لایه ۵: گردباد ذرات کیهانی ---------- */
+let PARTS = [];
+function initParticles(){
+  PARTS = [];
+  const n = Math.min(400, Math.floor(W*H/3400));
+  const maxR = Math.min(W,H)*.62;
+  for(let i=0;i<n;i++){
+    PARTS.push({
+      r0: 26 + Math.pow(Math.random(), .8)*maxR,
+      a: Math.random()*Math.PI*2,
+      sp: .18 + .85/Math.sqrt(20 + Math.random()*maxR),
+      size: .7 + Math.random()*2.1,
+      ph: Math.random()*7,
+      ci: Math.floor(Math.random()*3),
+      px:0, py:0, first:true
+    });
+  }
+}
+function drawParticles(t, B, dt){
+  const cx = W/2, cy = H*.44, maxR = Math.min(W,H)*.62;
+  const tilt = .82;
+  ctx.globalCompositeOperation = 'lighter';
+  const cols = [PAL.a1, PAL.a2, PAL.a3];
+  for(const p of PARTS){
+    p.a += p.sp*dt*(.5 + B.level*2.6 + B.beat*2.2);
+    const beatOut = B.beat*.36*(p.r0/maxR);
+    const r = p.r0*(1 + .13*Math.sin(t*.8 + p.ph))*(1 + beatOut);
+    const x = cx + Math.cos(p.a)*r;
+    const y = cy + Math.sin(p.a)*r*tilt + Math.sin(t*.5 + p.ph)*6;
+    const tw = .5 + .5*Math.sin(t*3 + p.ph*5);
+    const col = cols[p.ci];
+    if(!p.first){
+      ctx.strokeStyle = hexA(col, .34*tw + B.level*.3);
+      ctx.lineWidth = p.size*.7;
+      ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(x, y); ctx.stroke();
+    }
+    ctx.fillStyle = hexA(col, .5 + .4*tw);
+    ctx.beginPath(); ctx.arc(x, y, p.size*(1 + B.beat*.5), 0, 7); ctx.fill();
+    p.px = x; p.py = y; p.first = false;
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- وینیت ---------- */
+function drawVignette(){
+  const g = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*.42, W/2, H/2, Math.max(W,H)*.75);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+
+/* ================================================================
+   حلقه رندر اصلی + به‌روزرسانی UI
+   ================================================================ */
+const LAYERS = [
+  { key:'mesh',   name:'فضا-زمان', on:true, draw:drawMesh },
+  { key:'super',  name:'ابرفرم',   on:true, draw:drawSuper },
+  { key:'mandala',name:'ماندالا',  on:true, draw:drawMandala },
+  { key:'syn',    name:'سیناپس',   on:true, draw:drawSynapse },
+  { key:'part',   name:'گردباد',   on:true, draw:drawParticles },
+];
+function buildLayerChips(){
+  const box = $('layerMatrix'); box.innerHTML = '';
+  LAYERS.forEach((L, i) => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (L.on ? ' on' : '');
+    b.innerHTML = `<span class="dot"></span>${L.name}`;
+    b.addEventListener('click', () => {
+      L.on = !L.on; b.classList.toggle('on', L.on);
+      toast(`${L.name}: ${L.on ? 'روشن' : 'خاموش'}`);
+    });
+    box.appendChild(b);
+  });
+}
+
+const ringC = 2*Math.PI*126;
+$('ringProg').style.strokeDasharray = ringC;
+let seeking = false, seekPreview = 0;
+function ringProgFromEvent(e){
+  const rc = $('ringSvg').getBoundingClientRect();
+  const dx = e.clientX - (rc.left + rc.width/2), dy = e.clientY - (rc.top + rc.height/2);
+  let deg = Math.atan2(dy, dx)*180/Math.PI + 90;
+  if(deg < 0) deg += 360;
+  return deg/360;
+}
+(function wireRing(){
+  const hit = $('ringHit');
+  // فقط ناحیه حلقه (نه مرکز) برای جست‌وجو فعال باشد
+  const inBand = e => {
+    const rc = $('ringSvg').getBoundingClientRect();
+    const dist = Math.hypot(e.clientX - (rc.left + rc.width/2), e.clientY - (rc.top + rc.height/2));
+    const R = rc.width/2;
+    return dist > R*.66 && dist < R*1.02;
+  };
+  const start = e => {
+    if(!inBand(e)) return;
+    e.preventDefault(); seeking = true;
+    seekPreview = ringProgFromEvent(e); updateRing(seekPreview, true);
+  };
+  const move = e => { if(!seeking) return; e.preventDefault(); seekPreview = ringProgFromEvent(e); updateRing(seekPreview, true); };
+  const end = e => {
+    if(!seeking) return;
+    seeking = false;
+    PLAYER.seek(seekPreview*PLAYER.dur());
+    $('ringThumb').setAttribute('opacity', '0');
+  };
+  hit.addEventListener('pointerdown', start);
+  window.addEventListener('pointermove', move, { passive:false });
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+})();
+function updateRing(prog, dragging){
+  $('ringProg').style.strokeDashoffset = ringC*(1 - clamp(prog, 0, 1));
+  const th = $('ringThumb');
+  if(dragging){
+    const ang = prog*Math.PI*2 - Math.PI/2;
+    th.setAttribute('cx', 150 + Math.cos(ang)*126);
+    th.setAttribute('cy', 150 + Math.sin(ang)*126);
+    th.setAttribute('opacity', '1');
+  }
+}
+
+let lastT = performance.now()/1000, dt = 0.016, lastOrbScale = 1;
+function mainLoop(){
+  const tNow = performance.now()/1000;
+  dt = clamp(tNow - lastT, 0.001, 0.05);
+  lastT = tNow;
+
+  AE.update(dt, tNow);
+  const B = AE.bands;
+
+  drawBg(tNow, B);
+  for(const L of LAYERS) if(L.on) L.draw(tNow, B);
+  drawVignette();
+
+  // --- UI ---
+  const d = PLAYER.dur(), p = PLAYER.pos();
+  const prog = d > 0 ? p/d : 0;
+  if(!seeking) updateRing(prog, false);
+  $('tCur').textContent = fmt(p);
+  $('tDur').textContent = fmt(d);
+  // تغییر مقیاس گوی فقط در صورت تغییر محسوس (جلوگیری از به‌روزرسانی هرفریم)
+  const sc = 1 + B.beat*.17;
+  if(Math.abs(sc - lastOrbScale) > .012){ $('orb').style.transform = `scale(${sc})`; lastOrbScale = sc; }
+
+  // پایان قطعه
+  if(PLAYER.playing && d > 0 && p >= d - .06) PLAYER.onEnd();
+
+  requestAnimationFrame(mainLoop);
+}
+
+/* ================================================================
+   اتصال رابط کاربری
+   ================================================================ */
+$('orb').addEventListener('click', () => PLAYER.toggle());
+$('btnNext').addEventListener('click', () => { AE.init(); PLAYER.next(false); });
+$('btnPrev').addEventListener('click', () => { AE.init(); PLAYER.prev(); });
+$('btnTheme').addEventListener('click', () => {
+  applyTheme(themeIdx + 1);
+  toast('بُعد بصری: ' + PAL.name);
+});
+$('btnEcstasy').addEventListener('click', () => {
+  document.body.classList.add('ecstasy');
+  if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{});
+});
+$('restoreBtn').addEventListener('click', () => {
+  document.body.classList.remove('ecstasy');
+  if(document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+});
+$('btnDrawer').addEventListener('click', () => { renderPlaylist(); $('drawer').classList.add('open'); });
+$('btnCloseDrawer').addEventListener('click', () => $('drawer').classList.remove('open'));
+$('btnAdd').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', e => {
+  PLAYER.addFiles([...e.target.files]);
+  e.target.value = '';
+});
+$('btnShuffle').addEventListener('click', e => {
+  PLAYER.shuffle = !PLAYER.shuffle;
+  e.currentTarget.classList.toggle('on', PLAYER.shuffle);
+  toast('پخش تصادفی: ' + (PLAYER.shuffle ? 'فعال' : 'غیرفعال'));
+});
+$('btnRepeat').addEventListener('click', e => {
+  PLAYER.repeat = (PLAYER.repeat + 1) % 3;
+  const names = ['خاموش', 'همه', 'یکی'];
+  e.currentTarget.textContent = 'تکرار: ' + names[PLAYER.repeat];
+  e.currentTarget.classList.toggle('on', PLAYER.repeat !== 0);
+});
+$('btnBass').addEventListener('click', e => {
+  AE.init();
+  const on = e.currentTarget.classList.toggle('on');
+  AE.setBass(on);
+  toast('تقویت بیس: ' + (on ? 'فعال' : 'غیرفعال'));
+});
+const vol = $('volSlider');
+function volPaint(){ vol.style.setProperty('--vp', (vol.value*100) + '%'); }
+vol.addEventListener('input', () => {
+  volPaint();
+  AE.init(); AE.setVol(parseFloat(vol.value));
+});
+volPaint();
+
+/* کشیدن و رها کردن فایل */
+let dragCnt = 0;
+window.addEventListener('dragenter', e => { e.preventDefault(); dragCnt++; $('dropOverlay').classList.add('show'); });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('dragleave', e => { if(--dragCnt <= 0){ dragCnt = 0; $('dropOverlay').classList.remove('show'); } });
+window.addEventListener('drop', e => {
+  e.preventDefault(); dragCnt = 0; $('dropOverlay').classList.remove('show');
+  if(e.dataTransfer && e.dataTransfer.files.length) PLAYER.addFiles([...e.dataTransfer.files]);
+});
+
+/* ---------- شروع ---------- */
+applyTheme(0);
+buildLayerChips();
+resize();
+renderPlaylist();
+requestAnimationFrame(mainLoop);
+</script>
+</body>
+</html>

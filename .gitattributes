@@ -1,0 +1,10 @@
+# خطوط پایان یکسان برای همه پلتفرم‌ها
+* text=auto eol=lf
+*.bat text eol=crlf
+gradlew text eol=lf
+
+# فایل‌های باینری
+*.png binary
+*.jpg binary
+*.jar binary
+*.keystore binary
