@@ -6,7 +6,6 @@ plugins {
 android {
     namespace = "com.nova.equalizer"
     compileSdk = 35
-    buildToolsVersion = "35.0.1"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

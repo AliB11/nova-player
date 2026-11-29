@@ -27,3 +27,6 @@ Thumbs.db
 # Desktop (Electron)
 desktop/node_modules/
 desktop/dist/
+
+# گزارش ساخت CI (خودکار تولید می‌شود)
+docs/ci-build-log.md
