@@ -13,7 +13,7 @@
         },
         {
           "key": "Content-Disposition",
-          "value": "attachment; filename=\"NovaPlayer-1.1.apk\""
+          "value": "attachment; filename=\"NovaPlayer-1.3.apk\""
         },
         { "key": "Cache-Control", "value": "public, max-age=3600" },
         { "key": "X-Content-Type-Options", "value": "nosniff" }
