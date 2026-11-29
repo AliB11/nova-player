@@ -30,6 +30,12 @@ function createWindow() {
   win.show();
   win.loadFile(path.join(__dirname, 'index.html'));
 
+  // اپ محلی است؛ باز شدن پنجره/ناوبری خارجی مسدود می‌شود
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith('file://')) event.preventDefault();
+  });
+
   // کلیدهای مدیا (کیبورد/ریموت/دکمه‌های لپ‌تاپ) → دستور به JS
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
@@ -46,7 +52,7 @@ function createWindow() {
       win.webContents.executeJavaScript("window.__nativeAction && window.__nativeAction('prev')");
       event.preventDefault();
     } else if (input.key === 'MediaStop') {
-      win.webContents.executeJavaScript("window.__nativeAction && window.__nativeAction('playpause')");
+      win.webContents.executeJavaScript("window.__nativeAction && window.__nativeAction('stop')");
       event.preventDefault();
     }
   });
@@ -57,7 +63,7 @@ function createWindow() {
 let mainWindow = null;
 
 app.on('second-instance', () => {
-  if (mainWindow) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
   }

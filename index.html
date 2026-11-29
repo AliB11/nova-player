@@ -359,6 +359,12 @@ body.ecstasy #restoreBtn{display:flex;}
 #helpModal{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(5,1,15,.7);backdrop-filter:blur(6px);}
 #helpModal.show{display:flex;}
 #helpModal .card{width:min(440px,92vw);max-height:84vh;overflow-y:auto;border-radius:24px;padding:22px;}
+#nameModal{position:fixed;inset:0;z-index:95;display:none;align-items:center;justify-content:center;background:rgba(5,1,15,.7);backdrop-filter:blur(6px);}
+#nameModal.show{display:flex;}
+#nameModal .card{width:min(400px,90vw);border-radius:24px;padding:22px;}
+#playlistNameInput{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--glass-brd);border-radius:12px;
+  color:var(--txt);padding:11px 12px;font-family:inherit;font-size:.95rem;outline:none;}
+#playlistNameInput:focus{border-color:var(--a1);box-shadow:0 0 10px var(--glow1);}
 #helpModal table{width:100%;border-collapse:collapse;font-size:.84rem;}
 #helpModal td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,.07);color:var(--txt-dim);}
 #helpModal td:first-child{color:var(--txt);font-weight:700;white-space:nowrap;width:42%;}
@@ -623,7 +629,12 @@ button:focus-visible, input:focus-visible, select:focus-visible{outline:2px soli
     </div>
     <input type="file" id="importInput" accept="application/json,.json" style="display:none">
     <p class="hint">پشتیبان شامل تنظیمات، علاقه‌مندی‌ها، پلی‌لیست‌ها و آمار پخش است (فایل‌های صوتی شامل نمی‌شوند).</p>
-    <div class="ver-foot">نُوا پلیر نسخه ۱٫۲٫۰<br>ساخته‌شده با Web Audio API — کاملاً آفلاین</div>
+    <div class="set-label">کتابخانه گوشی</div>
+    <div class="seg-row">
+      <button class="seg" id="btnResetLib">بازنشانی کتابخانه گوشی</button>
+    </div>
+    <p class="hint">اگر آهنگی را از لیست حذف کرده‌اید، با این دکمه آهنگ‌های پنهان‌شده دوباره از گوشی خوانده می‌شوند.</p>
+    <div class="ver-foot">نُوا پلیر نسخه ۱٫۵٫۰<br>ساخته‌شده با Web Audio API — کاملاً آفلاین</div>
   </div>
 </aside>
 
@@ -656,7 +667,7 @@ button:focus-visible, input:focus-visible, select:focus-visible{outline:2px soli
       <tr><td>کم / زیاد کردن صدا</td><td><kbd>↓</kbd> / <kbd>↑</kbd></td></tr>
       <tr><td>بی‌صدا</td><td><kbd>M</kbd></td></tr>
       <tr><td>پخش تصادفی</td><td><kbd>S</kbd></td></tr>
-      <tr><td>چرخه تکرار</td><td><kbd>R</kbd></></tr>
+      <tr><td>چرخه تکرار</td><td><kbd>R</kbd></td></tr>
       <tr><td>علاقه‌مندی قطعه جاری</td><td><kbd>F</kbd></td></tr>
       <tr><td>متن ترانه</td><td><kbd>Y</kbd></td></tr>
       <tr><td>بستن پنل‌ها</td><td><kbd>Esc</kbd></td></tr>
@@ -664,6 +675,17 @@ button:focus-visible, input:focus-visible, select:focus-visible{outline:2px soli
       <tr><td>نسخهٔ اپ</td><td><span id="appVerCell" style="direction:ltr">—</span></td></tr>
     </table>
     <p class="hint" style="margin-top:12px">روی حلقه اسطرلاب بکشید تا در آهنگ جابه‌جا شوید. روی هر آهنگ در لیست پخش، دکمه ⋮ را بزنید تا پخش بعدی، علاقه‌مندی و افزودن به پلی‌لیست در دسترس باشد.</p>
+  </div>
+</div>
+
+<div id="nameModal">
+  <div class="card glass">
+    <h2 style="font-size:1.05rem;font-weight:800;margin-bottom:12px">نام پلی‌لیست جدید</h2>
+    <input id="playlistNameInput" type="text" maxlength="60" placeholder="مثلاً آهنگ‌های شب" autocomplete="off">
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="seg on" id="playlistNameOk" type="button">ساخت</button>
+      <button class="seg" id="playlistNameCancel" type="button">انصراف</button>
+    </div>
   </div>
 </div>
 
@@ -701,7 +723,7 @@ function toast(msg){
 function esc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-const APP_VER = '1.4.0'; // در راهنما (?) نمایش داده می‌شود تا کاربر نسخهٔ در حال اجرا را ببیند
+const APP_VER = '1.5.0'; // در راهنما (?) نمایش داده می‌شود تا کاربر نسخهٔ در حال اجرا را ببیند
 
 /* ---------- ذخیره‌سازی یکپارچه (v1.2) با مهاجرت از نسخه قدیم ---------- */
 const STORE_KEY = 'nova-v2';
@@ -726,6 +748,81 @@ function saveStore(){
   try { localStorage.setItem(STORE_KEY, JSON.stringify(STORE)); } catch(e) {}
 }
 
+/* ---------- پاک‌سازی/مهاجرت حالت ذخیره‌شده ----------
+   بکاپ یا localStorage قدیمی/ناقص نباید اپ را خراب کند. همه فیلدها با مقادیر امن بازسازی می‌شوند. */
+const DEVICE_CACHE_KEY = 'nova-deviceLib-v1';
+function loadDeviceLibCache(){
+  try {
+    const a = JSON.parse(localStorage.getItem(DEVICE_CACHE_KEY) || '[]');
+    return Array.isArray(a) ? a.filter(t => t && t.id) : [];
+  } catch(e){ return []; }
+}
+function saveDeviceLibCache(arr){
+  try { localStorage.setItem(DEVICE_CACHE_KEY, JSON.stringify((Array.isArray(arr) ? arr : []).slice(0, 3000))); } catch(e) {}
+}
+function sanitizeStore(src){
+  const srcObj = (src && typeof src === 'object' && !Array.isArray(src)) ? src : {};
+  const out = {};
+  const st = (srcObj.settings && typeof srcObj.settings === 'object') ? srcObj.settings : {};
+  const hz = Number(st.hz);
+  out.settings = {
+    hz: isFinite(hz) ? clamp(Math.round(hz), 400, 560) : 432,
+    quality: ['low','med','high'].includes(st.quality) ? st.quality : 'med'
+  };
+  out.favorites = Array.isArray(srcObj.favorites) ? srcObj.favorites.filter(x => typeof x === 'string') : [];
+  const playlists = Array.isArray(srcObj.playlists) ? srcObj.playlists : [];
+  out.playlists = playlists
+    .filter(p => p && typeof p.id === 'string' && typeof p.name === 'string' && Array.isArray(p.keys))
+    .map(p => ({ id: p.id, name: p.name, keys: p.keys.filter(k => typeof k === 'string') }));
+  const stats = {};
+  if(srcObj.stats && typeof srcObj.stats === 'object' && !Array.isArray(srcObj.stats)){
+    for(const [k, v] of Object.entries(srcObj.stats)){
+      if(typeof k === 'string' && v && typeof v === 'object'){
+        stats[k] = { plays: Math.max(0, Number(v.plays) || 0), last: Math.max(0, Number(v.last) || 0) };
+      }
+    }
+  }
+  out.stats = stats;
+  out.session = (srcObj.session && typeof srcObj.session === 'object' && typeof srcObj.session.key === 'string')
+    ? {
+        key: srcObj.session.key,
+        pos: isFinite(Number(srcObj.session.pos)) ? clamp(Number(srcObj.session.pos), 0, 1e9) : 0,
+        posContent: isFinite(Number(srcObj.session.posContent)) ? clamp(Number(srcObj.session.posContent), 0, 1e9) : null,
+        at: Number(srcObj.session.at) || 0
+      }
+    : null;
+  const eq = (srcObj.eq && typeof srcObj.eq === 'object') ? srcObj.eq : {};
+  const gains = (Array.isArray(eq.gains) && eq.gains.length === 5)
+    ? eq.gains.map(g => clamp(Number(g) || 0, -12, 12))
+    : [0,0,0,0,0];
+  const presetNames = ['flat','bass','vocal','treble','rock','pop','jazz','classical','electronic','custom'];
+  out.eq = { preset: presetNames.includes(eq.preset) ? eq.preset : 'flat', gains };
+  out.layers = (Array.isArray(srcObj.layers) && srcObj.layers.length === 6) ? srcObj.layers.map(Boolean) : null;
+  const theme = Number(srcObj.theme);
+  out.theme = Number.isInteger(theme) ? ((theme % 4) + 4) % 4 : 0;
+  const vol = Number(srcObj.volume);
+  out.volume = isFinite(vol) ? clamp(vol, 0, 1) : .8;
+  out.muted = !!srcObj.muted;
+  out.shuffle = !!srcObj.shuffle;
+  out.repeat = [0,1,2].includes(Number(srcObj.repeat)) ? Number(srcObj.repeat) : 0;
+  out.bass = !!srcObj.bass;
+  out.sort = ['added','title','artist','duration','plays','recent'].includes(srcObj.sort) ? srcObj.sort : 'added';
+  out.wakeLock = srcObj.wakeLock !== false;
+  out.crossfade = [0,2,5,10].includes(Number(srcObj.crossfade)) ? Number(srcObj.crossfade) : 0;
+  const sp = Number(srcObj.speed);
+  out.speed = isFinite(sp) ? clamp(sp, 0.5, 2) : 1;
+  out.hidden = Array.isArray(srcObj.hidden) ? srcObj.hidden.filter(x => typeof x === 'string') : [];
+  return out;
+}
+function migrateStores(){
+  // کتابخانه گوشی از STORE جدا می‌شود تا هر ۵ ثانیه همراه نشست سریالایز نشود
+  if(Array.isArray(STORE.deviceLib) && STORE.deviceLib.length) saveDeviceLibCache(STORE.deviceLib);
+  if('deviceLib' in STORE) delete STORE.deviceLib;
+  Object.assign(STORE, sanitizeStore(STORE));
+  saveStore();
+}
+migrateStores();
+
 /* ---------- تنظیمات پخش (کوک فرکانسی و کیفیت) ---------- */
 const SETTINGS = Object.assign({ hz: 432, quality: 'med' }, STORE.settings || {});
 function saveSettings(){ STORE.settings = SETTINGS; saveStore(); }
@@ -736,16 +833,33 @@ const QUALITY = {
   med:  { parts: 330, rows: 22, cols: 32 },
   high: { parts: 520, rows: 26, cols: 38 },
 };
-function effectiveRate(){ return (STORE.speed || 1) * TUNE.ratio; }
+function effectiveRate(){
+  const r = (Number(STORE.speed) || 1) * (Number(TUNE.ratio) || 1);
+  return isFinite(r) && r > .05 ? clamp(r, .05, 4) : 1;
+}
+/* زمان «محتوا» (ثانیه‌های خود آهنگ) با زمان «دیواری» (با اعمال سرعت پخش) متفاوت است.
+   همه محاسبات UI با زمان دیواری انجام می‌شود و برای LRC/مدت واقعی از زمان محتوا استفاده می‌کنیم. */
+function itemContentDur(it){
+  if(!it) return 0;
+  if(it.type === 'synth') return Number(it.dur) || 0;
+  const raw = Number(it.rawDur);
+  return raw > 0 ? raw : (Number(it.dur) || 0);
+}
+function itemDisplayDur(it){
+  if(!it) return 0;
+  if(it.type === 'synth') return itemContentDur(it);
+  return itemContentDur(it) / effectiveRate();
+}
 function applyTuningToAudio(a){
   if(!a || !a.src) return;
-  a.playbackRate = effectiveRate();
+  try { a.playbackRate = effectiveRate(); } catch(e) {}
   try { a.preservesPitch = false; a.webkitPreservesPitch = false; a.mozPreservesPitch = false; } catch(e) {}
 }
 function setSpeed(v){
   STORE.speed = clamp(Number(v) || 1, 0.5, 2);
   applyTuningToAudio(MEDIA.audio);
   saveStore(); updateSettingsUI();
+  renderPlaylist(); updateMediaSession();
   toast('سرعت پخش: ' + fa(String(STORE.speed).replace('.', '٫')) + '×');
 }
 function setTuning(hz, silent){
@@ -754,6 +868,7 @@ function setTuning(hz, silent){
   applyTuningToAudio(MEDIA.audio);
   saveSettings();
   updateSettingsUI();
+  renderPlaylist(); updateMediaSession();
   if(!silent) toast('کوک: ' + fa(SETTINGS.hz) + ' هرتز');
 }
 function setQuality(q){
@@ -1152,9 +1267,18 @@ const MEDIA = {
     this.audio.addEventListener('loadedmetadata', () => {
       // هویت قطعه از هنگام load ذخیره شده — رویدادهای دیرهنگام قطعه قبلی مدت‌زمان قطعه فعلی را خراب نمی‌کنند
       const it = this.item;
-      if(it && (it.type === 'file' || it.type === 'device') && isFinite(this.audio.duration)){
-        const nd = this.audio.duration / effectiveRate();
-        if(nd > 0){ it.dur = nd; renderPlaylist(); }
+      if(it && (it.type === 'file' || it.type === 'device') && isFinite(this.audio.duration) && this.audio.duration > 0){
+        // مدت خام (زمان محتوا) را نگه می‌داریم؛ مدت نمایشی همیشه از روی نرخ فعلی محاسبه می‌شود
+        it.rawDur = this.audio.duration;
+        it.dur = this.audio.duration / effectiveRate();
+        // بازگردانی موقعیت نشست برای آهنگ‌های گوشی/فایل پس از اولین load
+        if(PLAYER._resumeKey === itemKey(it) && PLAYER._resumeAt != null){
+          const target = clamp(PLAYER._resumeAt, 0, Math.max(0, this.audio.duration - .05));
+          try { this.audio.currentTime = target; } catch(e) {}
+          PLAYER._resumeAt = null; PLAYER._resumeKey = '';
+        }
+        if(PLAYER.item() === it) updateMediaSession();
+        renderPlaylist();
       }
     });
     this.audio.addEventListener('ended', () => { if(PLAYER.playing) PLAYER.onEnd(); });
@@ -1213,13 +1337,31 @@ const PLAYER = {
   items: TRACK_DEFS.map(d => ({ type:'synth', name:d.name, artist:'نُوا', album:'سینتی‌سایزر داخلی', def:d, dur: d.loops*d.bars*16*(60/d.bpm/4) })),
   cur:0, playing:false, shuffle:!!STORE.shuffle, repeat: STORE.repeat || 0, // 0 خاموش، 1 همه، 2 یکی
   _ending:0, _lastCountKey:'', _lastCountAt:0, _pauseToken:0, _xfArmed:false,
+  _resumeAt:null, _resumeKey:'',
   item(){ return this.items[this.cur]; },
-  dur(){ const it = this.item(); return it && it.type === 'synth' ? it.def.track.loops*it.def.track.steps*it.def.track.stepDur : (it && it.dur ? it.dur : 0); },
+  dur(){ const it = this.item(); return it && it.type === 'synth' ? it.def.track.loops*it.def.track.steps*it.def.track.stepDur : itemDisplayDur(it); },
   pos(){
     const it = this.item();
     if(!it) return 0;
     if(it.type === 'synth') return SYNTH.pos();
-    return MEDIA.audio ? (MEDIA.audio.currentTime / effectiveRate()) : 0;
+    if(MEDIA.audio && MEDIA.item === it) return MEDIA.audio.currentTime / effectiveRate();
+    if(this._resumeKey === itemKey(it) && this._resumeAt != null) return this._resumeAt / effectiveRate();
+    return 0;
+  },
+  contentPos(){
+    const it = this.item();
+    if(!it) return 0;
+    if(it.type === 'synth') return SYNTH.pos();
+    if(MEDIA.audio && MEDIA.item === it) return MEDIA.audio.currentTime || 0;
+    if(this._resumeKey === itemKey(it) && this._resumeAt != null) return this._resumeAt;
+    return 0;
+  },
+  seekContent(t){
+    if(!isFinite(t)) return;
+    const it = this.item();
+    if(!it) return;
+    if(it.type === 'synth') this.seek(t);
+    else this.seek(t / effectiveRate());
   },
   _countPlay(it){
     const k = itemKey(it), now = Date.now();
@@ -1233,15 +1375,25 @@ const PLAYER = {
     if(!it) return;
     $('trackTitle').textContent = it.name;
     $('trackSub').textContent = it.artist && it.artist !== 'نُوا' ? it.artist + (it.album ? ' • ' + it.album : '') : itemSub(it);
+    // با تغییر قطعه، متن ترانه قبلی نباید روی قطعه جدید بماند
+    if(LYRICS.key && LYRICS.key !== itemKey(it)){
+      LYRICS.lines = []; LYRICS.key = ''; _lyrIdx = -1;
+      $('lyricsSrc').textContent = '';
+      if($('lyricsPanel').classList.contains('open')) renderLyrics();
+    }
     setNowArt(it);
     updateMediaSession();
-    if(hasBridge('startPlaybackService')) bridgeCall('startPlaybackService', it.name, it.artist || '', this.playing);
+    if(this.playing && hasBridge('startPlaybackService')) bridgeCall('startPlaybackService', it.name, it.artist || '', this.playing);
     updateWakeLock();
   },
   play(i, opts){
     opts = opts || {};
     if(i !== undefined && i === this.cur) opts.restart = true; // کلیک روی قطعه جاری = شروع از ابتدا
-    if(i !== undefined) this.cur = clamp(i, 0, this.items.length-1);
+    if(i !== undefined){
+      if(i !== this.cur){ this._resumeAt = null; this._resumeKey = ''; }
+      this.cur = clamp(i, 0, this.items.length-1);
+    }
+    if(opts.restart){ this._resumeAt = null; this._resumeKey = ''; }
     this._pauseToken = (this._pauseToken || 0) + 1;
     const it = this.item();
     if(!it) return;
@@ -1257,7 +1409,7 @@ const PLAYER = {
     } else {
       SYNTH.pause();
       if(MEDIA.item === it && MEDIA.audio && MEDIA.audio.src){
-        if(opts.restart) MEDIA.audio.currentTime = 0;
+        if(opts.restart || MEDIA.audio.ended) MEDIA.audio.currentTime = 0;
       } else {
         MEDIA.load(it);
       }
@@ -1301,6 +1453,7 @@ const PLAYER = {
   pause(fade){
     const it = this.item();
     const token = ++this._pauseToken;
+    bridgeCall('abandonAudioFocus');
     if(fade && AE.ctx) AE.fadeTo(0, .18);
     setTimeout(() => {
       if(token !== this._pauseToken) return; // در این فاصله پخش دوباره شروع شده است
@@ -1314,12 +1467,18 @@ const PLAYER = {
     saveSession();
   },
   seek(p){
+    this._resumeAt = null; this._resumeKey = '';
     const it = this.item(), d = this.dur();
     if(!it) return;
     p = clamp(p, 0, Math.max(0, d-.05));
     this._xfArmed = false; AE.fadeReset();
     if(it.type === 'synth') SYNTH.seek(p);
-    else if(MEDIA.audio) MEDIA.audio.currentTime = p * effectiveRate();
+    else if(MEDIA.audio && MEDIA.item === it) MEDIA.audio.currentTime = p * effectiveRate();
+    else {
+      // هنوز load نشده (مثلاً نشست بازگردانی‌شده): موقعیت را برای اولین load نگه می‌داریم
+      this._resumeAt = p * effectiveRate();
+      this._resumeKey = itemKey(it);
+    }
     updateMediaSession();
   },
   next(auto){
@@ -1344,6 +1503,8 @@ const PLAYER = {
     const now = Date.now();
     if(now - this._ending < 800) return; // جلوگیری از فراخوانی دوباره (ended + حلقه اصلی)
     this._ending = now;
+    this.playing = false;
+    $('orb').classList.remove('playing');
     if(SLEEP.mode === 'track'){ SLEEP.clear(true); this.pause(true); this.seek(0); return; }
     if(this.repeat === 2){ this.seek(0); if(!this.playing) this.toggle(); return; }
     if(this.repeat === 0 && this.cur === this.items.length-1 && !this.shuffle){
@@ -1370,18 +1531,32 @@ const PLAYER = {
   },
   addDeviceItems(arr){
     const curKey = this.item() ? itemKey(this.item()) : '';
-    this.items = this.items.filter(it => it.type !== 'device');
+    const existing = new Map(this.items.filter(it => it.type === 'device').map(it => [itemKey(it), it]));
+    const hidden = new Set(Array.isArray(STORE.hidden) ? STORE.hidden : []);
+    const next = [];
     for(const t of arr){
       if(!t || !t.id) continue;
       // پخش از مبدأ یکسان اپ (نه content://) تا WebAudio ساکت نشود
-      this.items.push({
-        type:'device', name:t.title || 'بدون نام', artist:t.artist || '', album:t.album || '',
-        uri: MEDIA_BASE + '/media/' + t.id, mediaId: t.id,
-        albumId: Number(t.albumId) || 0, path: t.path || '',
-        art: t.albumId ? MEDIA_BASE + '/art/' + t.albumId : null,
-        dur: Number(t.duration) || 0
-      });
+      const uri = MEDIA_BASE + '/media/' + t.id;
+      const key = 'device:' + uri;
+      if(hidden.has(key)) continue; // آهنگ‌هایی که کاربر حذف کرده دوباره برنگردند
+      let it = existing.get(key);
+      if(!it){
+        it = { type:'device', uri, mediaId:t.id, albumId:0, path:'', art:null, dur:0, rawDur:0, name:'', artist:'', album:'' };
+      }
+      // به‌روزرسانی درجا: آبجکت در حال پخش باید همان آبجکت بماند (وگرنه pause/play از صفر شروع می‌شود)
+      it.name = t.title || 'بدون نام';
+      it.artist = t.artist || '';
+      it.album = t.album || '';
+      it.mediaId = t.id;
+      it.albumId = Number(t.albumId) || 0;
+      it.path = t.path || '';
+      it.art = Number(t.albumId) ? (MEDIA_BASE + '/art/' + t.albumId) : null;
+      it.rawDur = Number(t.duration) || it.rawDur || 0;
+      it.dur = it.rawDur / effectiveRate();
+      next.push(it);
     }
+    this.items = this.items.filter(it => it.type !== 'device').concat(next);
     const idx = this.items.findIndex(it => itemKey(it) === curKey);
     if(idx >= 0) this.cur = idx;
     else if(this.cur >= this.items.length) this.cur = Math.max(0, this.items.length-1);
@@ -1389,15 +1564,24 @@ const PLAYER = {
   },
   playNext(i){
     const it = this.items[i];
-    if(!it) return;
-    this.items.splice(this.cur+1, 0, it);
+    if(!it || i === this.cur) return;
+    // جابه‌جایی واقعی به بعد از قطعه جاری (نه کپی تکراری در لیست)
+    const wasBefore = i < this.cur;
+    this.items.splice(i, 1);
+    if(wasBefore) this.cur--;
+    this.items.splice(this.cur + 1, 0, it);
     toast('«' + it.name + '» در صف پخش بعدی قرار گرفت');
     renderPlaylist();
+    saveSession();
   },
   remove(i){
     const it = this.items[i];
     if(!it || it.type === 'synth') return;
     const k = itemKey(it);
+    if(it.type === 'device'){
+      if(!Array.isArray(STORE.hidden)) STORE.hidden = [];
+      if(!STORE.hidden.includes(k)) STORE.hidden.push(k);
+    }
     const wasCur = i === this.cur;
     this.items.splice(i, 1);
     STORE.favorites = STORE.favorites.filter(x => x !== k);
@@ -1469,8 +1653,15 @@ function updateMediaSession(){
     });
     navigator.mediaSession.playbackState = PLAYER.playing ? 'playing' : 'paused';
     if(navigator.mediaSession.setPositionState){
-      const d = PLAYER.dur(), p = PLAYER.pos();
-      if(d > 0 && isFinite(d)) navigator.mediaSession.setPositionState({ duration: d, playbackRate: effectiveRate(), position: clamp(p, 0, d) });
+      // position state باید در تایم‌لاین خود مدیا باشد (نه زمان دیواری)
+      let d = 0, p = 0, rate = 1;
+      if(it.type === 'synth'){ d = PLAYER.dur(); p = PLAYER.pos(); }
+      else {
+        d = itemContentDur(it);
+        p = PLAYER.contentPos();
+        rate = effectiveRate();
+      }
+      if(d > 0 && isFinite(d)) navigator.mediaSession.setPositionState({ duration: d, playbackRate: rate, position: clamp(p, 0, d) });
     }
   } catch(e) {}
 }
@@ -1481,17 +1672,19 @@ if('mediaSession' in navigator){
     navigator.mediaSession.setActionHandler('previoustrack', () => PLAYER.prev());
     navigator.mediaSession.setActionHandler('nexttrack', () => PLAYER.next(false));
     navigator.mediaSession.setActionHandler('stop', () => PLAYER.pause());
-    navigator.mediaSession.setActionHandler('seekbackward', d => PLAYER.seek(PLAYER.pos() - (d.seekTime || 10)));
-    navigator.mediaSession.setActionHandler('seekforward', d => PLAYER.seek(PLAYER.pos() + (d.seekTime || 10)));
-    navigator.mediaSession.setActionHandler('seekto', d => { if(d.seekTime != null) PLAYER.seek(d.seekTime / effectiveRate()); });
+    navigator.mediaSession.setActionHandler('seekbackward', d => PLAYER.seekContent(PLAYER.contentPos() - (d.seekTime || 10)));
+    navigator.mediaSession.setActionHandler('seekforward', d => PLAYER.seekContent(PLAYER.contentPos() + (d.seekTime || 10)));
+    navigator.mediaSession.setActionHandler('seekto', d => { if(d.seekTime != null) PLAYER.seekContent(d.seekTime); });
   } catch(e) {}
 }
 
 /* ---------- Wake Lock ---------- */
 let _wakeLock = null;
 async function updateWakeLock(){
+  const on = !!(PLAYER.playing && STORE.wakeLock !== false);
+  bridgeCall('setKeepScreenOn', on); // در اندروید WebView، Wake Lock وب در دسترس نیست
   try {
-    if(PLAYER.playing && STORE.wakeLock !== false && navigator.wakeLock){
+    if(on && navigator.wakeLock){
       if(!_wakeLock) _wakeLock = await navigator.wakeLock.request('screen');
     } else if(_wakeLock){ await _wakeLock.release(); _wakeLock = null; }
   } catch(e) {}
@@ -1539,7 +1732,7 @@ let _sessionTimer = 0;
 function saveSession(){
   const it = PLAYER.item();
   if(!it) return;
-  STORE.session = { key: itemKey(it), pos: PLAYER.pos(), at: Date.now() };
+  STORE.session = { key: itemKey(it), pos: PLAYER.pos(), posContent: PLAYER.contentPos(), at: Date.now() };
   saveStore();
 }
 setInterval(saveSession, 5000);
@@ -1572,7 +1765,7 @@ function visibleItems(){
     list = list.slice().sort((a, b) => {
       if(sort === 'title') return a.it.name.localeCompare(b.it.name, 'fa');
       if(sort === 'artist') return (a.it.artist||'').localeCompare(b.it.artist||'', 'fa') || a.it.name.localeCompare(b.it.name, 'fa');
-      if(sort === 'duration') return (b.it.dur||0) - (a.it.dur||0);
+      if(sort === 'duration') return itemContentDur(b.it) - itemContentDur(a.it);
       if(sort === 'plays') return ((STORE.stats[itemKey(b.it)]||{}).plays||0) - ((STORE.stats[itemKey(a.it)]||{}).plays||0);
       if(sort === 'recent') return ((STORE.stats[itemKey(b.it)]||{}).last||0) - ((STORE.stats[itemKey(a.it)]||{}).last||0);
       return 0;
@@ -1637,6 +1830,7 @@ function renderPlaylist(){
       d.className = 'pitem' + (isCur ? ' active' : '') + (isCur && PLAYER.playing ? ' playing' : '');
       const fav = STORE.favorites.includes(itemKey(it));
       const art = it.art || (it.type === 'synth' ? synthArt(it.def.id) : null);
+      const shownDur = itemDisplayDur(it);
       const artHtml = art
         ? '<img class="art" src="' + esc(art) + '" alt="" loading="lazy" onerror="this.classList.add(\'ph\')">'
         : '<div class="art ph">🎵</div>';
@@ -1645,7 +1839,7 @@ function renderPlaylist(){
         '<div class="num">' + (isCur && PLAYER.playing ? '<span class="eqbars"><i></i><i></i><i></i></span>' : fa(n+1)) + '</div>' +
         '<div class="nm">' + esc(it.name) + '<small>' + esc(itemSub(it)) + '</small></div>' +
         (fav ? '<span class="fav" title="علاقه‌مندی">♥</span>' : '') +
-        '<div class="dur">' + (it.dur ? fmt(it.dur) : '—') + '</div>' +
+        '<div class="dur">' + (shownDur ? fmt(shownDur) : '—') + '</div>' +
         '<button class="menuBtn" title="گزینه‌ها" aria-label="گزینه‌های آهنگ">⋮</button>';
       d.addEventListener('click', e => {
         if(e.target.closest('.menuBtn')){ openItemMenu(i, e.target); return; }
@@ -1781,11 +1975,10 @@ function loadDeviceLibrary(silent){
     PLAYER.addDeviceItems(arr);
     _deviceLibCount = arr.length;
     // کش کتابخانه برای نمایش فوری در ورود بعدی
-    STORE.deviceLib = arr.slice(0, 3000).map(t => ({
+    saveDeviceLibCache(arr.map(t => ({
       id: t.id, title: t.title || 'بدون نام', artist: t.artist || '', album: t.album || '',
       albumId: Number(t.albumId) || 0, duration: Number(t.duration) || 0, path: t.path || ''
-    }));
-    saveStore();
+    })));
     updatePermBanner();
     if(!silent){
       if(arr.length) toast(fa(arr.length) + ' آهنگ از گوشی اضافه شد');
@@ -1801,11 +1994,10 @@ window.__deviceLibrary = arr => {
     arr = (Array.isArray(arr) ? arr : []).filter(t => t && t.id);
     PLAYER.addDeviceItems(arr);
     _deviceLibCount = arr.length;
-    STORE.deviceLib = arr.slice(0, 3000).map(t => ({
+    saveDeviceLibCache(arr.map(t => ({
       id: t.id, title: t.title || 'بدون نام', artist: t.artist || '', album: t.album || '',
       albumId: Number(t.albumId) || 0, duration: Number(t.duration) || 0, path: t.path || ''
-    }));
-    saveStore();
+    })));
     updatePermBanner();
     renderPlaylist();
     // اگر کاربر خودش لیست را نبسته، با ورود آهنگ‌ها لیست جلوی چشم است
@@ -1816,8 +2008,9 @@ window.__deviceLibrary = arr => {
 function initDeviceLibraryFlow(){
   if(_libFlowDone || !hasDeviceBridge()) return;
   _libFlowDone = true;
-  if(Array.isArray(STORE.deviceLib) && STORE.deviceLib.length){
-    PLAYER.addDeviceItems(STORE.deviceLib); // نمایش فوری از کش
+  const cached = loadDeviceLibCache();
+  if(cached.length){
+    PLAYER.addDeviceItems(cached); // نمایش فوری از کش
   }
   openLibraryDrawer();
   updatePermBanner();
@@ -1846,7 +2039,11 @@ $('btnCloseDrawer').addEventListener('click', () => { _userClosedDrawer = true; 
 // باز کردن فایل صوتی از اپ دیگر (اندروید: Intent) یا از Electron
 window.__openAudioUri = (uri, name) => {
   if(!uri) return;
-  const it = { type:'device', name:name || 'آهنگ خارجی', artist:'', album:'', uri:String(uri), art:null, dur:0 };
+  const raw = String(uri);
+  // از مسیر same-origin سرور داخلی سرو می‌شود تا MediaElementSource ساکت نشود
+  const proxyUri = MEDIA_BASE + '/external/' + encodeURIComponent(raw);
+  const it = { type:'device', name:name || 'آهنگ خارجی', artist:'', album:'', uri:proxyUri,
+    externalUri: raw, art:null, dur:0, rawDur:0 };
   PLAYER.items.push(it);
   renderPlaylist();
   PLAYER.play(PLAYER.items.length - 1);
@@ -1856,6 +2053,7 @@ window.__nativeAction = act => {
   if(act === 'playpause') PLAYER.toggle();
   else if(act === 'next') PLAYER.next(false);
   else if(act === 'prev') PLAYER.prev();
+  else if(act === 'stop') PLAYER.pause();
 };
 // از دست رفتن فوکوس صوتی / جدا شدن هدفون (اندروید)
 window.__audioFocusLost = duck => {
@@ -1865,6 +2063,7 @@ window.__audioFocusLost = duck => {
 };
 window.__audioFocusGain = () => { if(AE.ctx) AE.fadeReset(); };
 window.__onBack = fromNative => {
+  if($('nameModal').classList.contains('show')){ $('playlistNameCancel').click(); return true; }
   if($('helpModal').classList.contains('show')){ $('helpModal').classList.remove('show'); return true; }
   if($('lyricsPanel').classList.contains('open')){ $('lyricsPanel').classList.remove('open'); return true; }
   if($('itemMenu').classList.contains('show')){ closeItemMenu(); return true; }
@@ -1937,9 +2136,12 @@ async function parseFileTags(it){
 const LYRICS = { lines:[], key:'', loading:false };
 function parseLRC(text){
   const out = [];
-  for(const line of String(text || '').split('\n')){
+  const src = String(text || '');
+  const om = src.match(/\[offset:\s*([+-]?\d+)\s*\]/i);
+  const offset = om ? Number(om[1]) / 1000 : 0; // میلی‌ثانیه → ثانیه
+  for(const line of src.split('\n')){
     const m = line.match(/\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/);
-    if(m) out.push({ t: Number(m[1])*60 + Number(m[2]), text: m[3] });
+    if(m) out.push({ t: Math.max(0, Number(m[1])*60 + Number(m[2]) + offset), text: m[3] });
   }
   return out;
 }
@@ -1947,6 +2149,8 @@ async function fetchLyrics(){
   const it = PLAYER.item();
   if(!it || LYRICS.loading) return;
   if(it.type === 'synth'){ toast('قطعات سینتی‌سایزر متن ترانه ندارند'); return; }
+  const key = itemKey(it);
+  const stale = () => !PLAYER.item() || itemKey(PLAYER.item()) !== key;
   LYRICS.loading = true;
   $('btnFetchLyrics').textContent = 'در حال دریافت…';
   const body = $('lyricsBody');
@@ -1958,7 +2162,8 @@ async function fetchLyrics(){
       if(j.text){
         const lines = parseLRC(j.text);
         if(lines.length){
-          LYRICS.lines = lines; LYRICS.key = itemKey(it);
+          if(stale()) return;
+          LYRICS.lines = lines; LYRICS.key = key;
           $('lyricsSrc').textContent = 'منبع: فایل LRC کنار آهنگ';
           renderLyrics();
           return;
@@ -1970,7 +2175,7 @@ async function fetchLyrics(){
   try {
     const artist = encodeURIComponent(it.artist || '');
     const track = encodeURIComponent(it.name || '');
-    const dur = Math.round(it.dur || 0);
+    const dur = Math.round(itemContentDur(it));
     let data = null;
     const urls = [
       'https://lrclib.net/api/get?artist_name=' + artist + '&track_name=' + track + (dur ? '&duration=' + dur : ''),
@@ -1978,17 +2183,20 @@ async function fetchLyrics(){
     ];
     for(const u of urls){
       const r = await fetch(u, { headers: { 'Accept': 'application/json' } });
+      if(stale()) return;
       if(!r.ok) continue;
       const j = await r.json();
+      if(stale()) return;
       data = Array.isArray(j) ? (j[0] || null) : j;
       if(data && (data.syncedLyrics || data.plainLyrics)) break;
       data = null;
     }
     if(!data){ body.innerHTML = '<div class="lyr-empty">متن ترانه‌ای برای این آهنگ پیدا نشد.</div>'; $('lyricsSrc').textContent = ''; return; }
+    if(stale()) return;
     const synced = data.syncedLyrics ? parseLRC(data.syncedLyrics) : [];
     const plain = data.plainLyrics ? data.plainLyrics.split('\n').map(t => ({ t:0, text:t })).filter(x => x.text.trim()) : [];
     LYRICS.lines = synced.length ? synced : plain;
-    LYRICS.key = itemKey(it);
+    LYRICS.key = key;
     $('lyricsSrc').textContent = 'منبع: LRCLIB' + (synced.length ? ' (همگام‌سازی‌شده)' : '');
     renderLyrics();
   } catch(e){
@@ -2006,7 +2214,7 @@ function renderLyrics(){
   LYRICS.lines.forEach((ln, i) => {
     const d = document.createElement('div');
     d.className = 'lyr-line'; d.dataset.i = i; d.textContent = ln.text || '♪';
-    d.addEventListener('click', () => PLAYER.seek(ln.t));
+    d.addEventListener('click', () => PLAYER.seekContent(ln.t));
     frag.appendChild(d);
   });
   body.appendChild(frag);
@@ -2014,7 +2222,10 @@ function renderLyrics(){
 let _lyrIdx = -1;
 function updateLyricsHighlight(){
   if(!$('lyricsPanel').classList.contains('open') || !LYRICS.lines.length) return;
-  const p = PLAYER.pos();
+  const curIt = PLAYER.item();
+  if(!curIt || LYRICS.key !== itemKey(curIt)) return;
+  // LRC بر اساس زمان محتوای آهنگ است، نه زمان دیواری (که با سرعت/کوک تغییر می‌کند)
+  const p = PLAYER.contentPos();
   let idx = -1;
   for(let i=0;i<LYRICS.lines.length;i++){ if(LYRICS.lines[i].t <= p) idx = i; else break; }
   if(idx === _lyrIdx) return;
@@ -2521,7 +2732,7 @@ function updateRing(prog, dragging){
 // پرش ۱۰ ثانیه‌ای عقب/جلو
 function skip(sec){
   AE.init(); AE.resume();
-  PLAYER.seek(PLAYER.pos() + sec);
+  PLAYER.seekContent(PLAYER.contentPos() + sec);
 }
 $('skipBack').addEventListener('click', () => skip(-10));
 $('skipFwd').addEventListener('click', () => skip(10));
@@ -2672,10 +2883,41 @@ $('searchInput').addEventListener('input', e => {
 });
 $('sortSel').addEventListener('change', e => { STORE.sort = e.target.value; saveStore(); renderPlaylist(); });
 $('btnFavFilter').addEventListener('click', () => { VIEW.favOnly = !VIEW.favOnly; renderPlaylist(); });
-$('btnNewPlaylist').addEventListener('click', () => {
-  const name = prompt('نام پلی‌لیست جدید:');
-  if(!name || !name.trim()) return;
-  const p = { id: 'pl' + Date.now().toString(36), name: name.trim(), keys: [] };
+function askPlaylistName(){
+  return new Promise(resolve => {
+    const modal = $('nameModal'), input = $('playlistNameInput');
+    const ok = $('playlistNameOk'), cancel = $('playlistNameCancel');
+    let settled = false;
+    const finish = val => {
+      if(settled) return;
+      settled = true;
+      modal.classList.remove('show');
+      ok.removeEventListener('click', onOk);
+      cancel.removeEventListener('click', onCancel);
+      input.removeEventListener('keydown', onKey);
+      modal.removeEventListener('click', onBackdrop);
+      resolve(val ? (input.value.trim() || null) : null);
+    };
+    const onOk = () => finish(true);
+    const onCancel = () => finish(false);
+    const onKey = e => {
+      if(e.key === 'Enter'){ e.preventDefault(); finish(true); }
+      else if(e.key === 'Escape'){ e.preventDefault(); finish(false); }
+    };
+    const onBackdrop = e => { if(e.target === modal) finish(false); };
+    input.value = '';
+    modal.classList.add('show');
+    ok.addEventListener('click', onOk);
+    cancel.addEventListener('click', onCancel);
+    input.addEventListener('keydown', onKey);
+    modal.addEventListener('click', onBackdrop);
+    setTimeout(() => input.focus(), 60);
+  });
+}
+$('btnNewPlaylist').addEventListener('click', async () => {
+  const name = await askPlaylistName();
+  if(!name) return;
+  const p = { id: 'pl' + Date.now().toString(36), name, keys: [] };
   STORE.playlists.push(p); saveStore();
   toast('پلی‌لیست «' + p.name + '» ساخته شد');
   openPlaylist(p.id);
@@ -2700,8 +2942,8 @@ document.addEventListener('keydown', e => {
   const k = e.key;
   if(k === 'Escape'){ window.__onBack && window.__onBack(); return; }
   if(k === ' ' || k.toLowerCase() === 'k'){ e.preventDefault(); PLAYER.toggle(); }
-  else if(k === 'ArrowLeft' || k.toLowerCase() === 'j'){ PLAYER.seek(PLAYER.pos() - 10); }
-  else if(k === 'ArrowRight' || k.toLowerCase() === 'l'){ PLAYER.seek(PLAYER.pos() + 10); }
+  else if(k === 'ArrowLeft' || k.toLowerCase() === 'j'){ skip(-10); }
+  else if(k === 'ArrowRight' || k.toLowerCase() === 'l'){ skip(10); }
   else if(k === 'ArrowUp'){ e.preventDefault(); STORE.volume = clamp((STORE.volume||0) + .1, 0, 1); STORE.muted = false; saveStore(); AE.init(); applyVolume(); }
   else if(k === 'ArrowDown'){ e.preventDefault(); STORE.volume = clamp((STORE.volume||0) - .1, 0, 1); saveStore(); AE.init(); applyVolume(); }
   else if(k.toLowerCase() === 'm'){ $('btnMute').click(); }
@@ -2729,7 +2971,11 @@ function buildEQ(){
   const grid = $('eqGrid');
   grid.innerHTML = '';
   const labels = ['۱۰۰', '۲۵۰', '۱k', '۴k', '۸k'];
-  (STORE.eq.gains || [0,0,0,0,0]).forEach((g, i) => {
+  // محافظ: یک store ناقص نباید کل راه‌اندازی اپ را متوقف کند
+  if(!STORE.eq || !Array.isArray(STORE.eq.gains) || STORE.eq.gains.length !== 5){
+    STORE.eq = { preset: (STORE.eq && STORE.eq.preset) || 'flat', gains: [0,0,0,0,0] };
+  }
+  STORE.eq.gains.forEach((g, i) => {
     const wrap = document.createElement('div');
     wrap.className = 'eq-band';
     wrap.innerHTML = '<span class="eq-val">' + (g > 0 ? '+' : '') + fa(g) + '</span>' +
@@ -2749,7 +2995,13 @@ function buildEQ(){
 }
 function setEQPreset(name){
   const gains = EQ_PRESETS[name];
-  if(!gains) return;
+  if(!gains){
+    if(name === 'custom'){
+      STORE.eq.preset = 'custom'; saveStore(); updateSettingsUI();
+      toast('اکولایزر: حالت سفارشی (با اسلایدرها تنظیم کنید)');
+    }
+    return;
+  }
   STORE.eq = { preset: name, gains: gains.slice() };
   saveStore();
   AE.init(); AE.setEQ(STORE.eq.gains);
@@ -2772,16 +3024,24 @@ async function importBackup(file){
   try {
     const text = await file.text();
     const j = JSON.parse(text);
-    if(!j || j.app !== 'nova-player' || !j.store) throw new Error('bad');
-    Object.assign(STORE, j.store);
-    SETTINGS.hz = STORE.settings && STORE.settings.hz ? STORE.settings.hz : 432;
-    SETTINGS.quality = STORE.settings && STORE.settings.quality ? STORE.settings.quality : 'med';
+    if(!j || j.app !== 'nova-player' || !j.store || typeof j.store !== 'object') throw new Error('bad');
+    const clean = sanitizeStore(j.store);
+    Object.assign(STORE, clean);
+    // بکاپ‌های قدیمی کتابخانه گوشی را هم داخل store داشتند
+    if(Array.isArray(j.store.deviceLib) && j.store.deviceLib.length) saveDeviceLibCache(j.store.deviceLib);
+    SETTINGS.hz = STORE.settings.hz;
+    SETTINGS.quality = STORE.settings.quality;
     TUNE.ratio = SETTINGS.hz / 440;
-    PLAYER.shuffle = !!STORE.shuffle; PLAYER.repeat = STORE.repeat || 0;
+    PLAYER.shuffle = !!STORE.shuffle; PLAYER.repeat = STORE.repeat;
+    if(Array.isArray(STORE.layers)){
+      STORE.layers.forEach((on, i) => { if(LAYERS[i]) LAYERS[i].on = !!on; });
+      buildLayerChips();
+    }
     saveStore();
-    AE.init(); AE.setEQ(STORE.eq.gains || [0,0,0,0,0]); AE.setBass(!!STORE.bass);
-    applyTheme(STORE.theme || 0, true);
+    AE.init(); AE.setEQ(STORE.eq.gains); AE.setBass(!!STORE.bass);
+    applyTheme(STORE.theme, true);
     buildEQ(); updateSettingsUI(); applyVolume(); syncPlayControls(); renderPlaylist();
+    applyTuningToAudio(MEDIA.audio); updateMediaSession(); updateWakeLock();
     toast('پشتیبان وارد شد');
   } catch(e){ toast('فایل پشتیبان معتبر نیست'); }
 }
@@ -2830,6 +3090,16 @@ $('wakeOff').addEventListener('click', () => { STORE.wakeLock = false; saveStore
 $('btnExport').addEventListener('click', exportBackup);
 $('btnImport').addEventListener('click', () => $('importInput').click());
 $('importInput').addEventListener('change', e => { if(e.target.files[0]) importBackup(e.target.files[0]); e.target.value = ''; });
+$('btnResetLib').addEventListener('click', () => {
+  const hadDeviceCur = PLAYER.item() && PLAYER.item().type === 'device';
+  STORE.hidden = []; saveStore();
+  try { localStorage.removeItem(DEVICE_CACHE_KEY); } catch(e) {}
+  PLAYER.items = PLAYER.items.filter(it => it.type !== 'device');
+  if(hadDeviceCur){ PLAYER.pause(); PLAYER.cur = 0; PLAYER._syncUI(); }
+  renderPlaylist();
+  if(hasDeviceBridge()) loadDeviceLibrary(false);
+  toast('کتابخانه گوشی بازنشانی شد');
+});
 $('hzCustom').addEventListener('change', e => {
   const v = Number(e.target.value);
   if(v >= 400 && v <= 560) setTuning(v);
@@ -2853,11 +3123,13 @@ SLEEP._ui();
 (function restoreSession(){
   const s = STORE.session;
   if(!s || !s.key) return;
+  const savedContent = (s.posContent != null && isFinite(Number(s.posContent))) ? Number(s.posContent) : (Number(s.pos) || 0);
   const idx = PLAYER.items.findIndex(it => itemKey(it) === s.key);
   if(idx >= 0){
     PLAYER.cur = idx;
     const it = PLAYER.item();
-    if(it.type === 'synth'){ SYNTH.load(it.def); SYNTH.pausedAt = clamp(s.pos || 0, 0, PLAYER.dur()); }
+    if(it.type === 'synth'){ SYNTH.load(it.def); SYNTH.pausedAt = clamp(savedContent, 0, PLAYER.dur()); }
+    else { PLAYER._resumeAt = clamp(savedContent, 0, Math.max(0, itemContentDur(it))); PLAYER._resumeKey = itemKey(it); }
     PLAYER._syncUI();
     renderPlaylist();
     return;
@@ -2870,6 +3142,9 @@ SLEEP._ui();
       const j = PLAYER.items.findIndex(it => itemKey(it) === s.key);
       if(j >= 0){
         PLAYER.cur = j;
+        const it = PLAYER.item();
+        PLAYER._resumeAt = clamp(savedContent, 0, Math.max(0, itemContentDur(it)));
+        PLAYER._resumeKey = itemKey(it);
         PLAYER._syncUI();
         renderPlaylist();
       }

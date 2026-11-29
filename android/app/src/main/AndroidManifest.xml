@@ -9,6 +9,8 @@
     <!-- پخش در پس‌زمینه با سرویس پیش‌زمینه -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- نمایش اعلان کنترل پخش (اندروید ۱۳+ نیاز به مجوز runtime دارد) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"

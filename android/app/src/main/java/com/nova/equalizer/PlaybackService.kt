@@ -71,9 +71,10 @@ class PlaybackService : Service() {
                 stopSelf()
                 return START_NOT_STICKY
             }
-            ACTION_TOGGLE -> callJs("playpause")
-            ACTION_NEXT -> callJs("next")
-            ACTION_PREV -> callJs("prev")
+            // دستورهای اعلان فقط به JS منتقل می‌شوند؛ اعلان با dataی درست از سمت صفحه به‌روز می‌شود
+            ACTION_TOGGLE -> { callJs("playpause"); return START_NOT_STICKY }
+            ACTION_NEXT -> { callJs("next"); return START_NOT_STICKY }
+            ACTION_PREV -> { callJs("prev"); return START_NOT_STICKY }
         }
         val title = intent?.getStringExtra("title") ?: "نُوا پلیر"
         val artist = intent?.getStringExtra("artist") ?: ""
@@ -121,5 +122,17 @@ class PlaybackService : Service() {
             .addAction(playIcon, if (playing) "توقف" else "پخش", pending(ACTION_TOGGLE))
             .addAction(android.R.drawable.ic_media_next, "بعدی", pending(ACTION_NEXT))
             .build()
+    }
+
+    override fun onDestroy() {
+        webViewRef = null
+        super.onDestroy()
+    }
+
+    /** اگر کاربر اپ را از لیست اخیر پاک کرد، سرویس/اعلان گیر نکند */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
     }
 }
