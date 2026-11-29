@@ -113,10 +113,13 @@ class PlaybackService : Service() {
             .setContentIntent(contentIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
             .addAction(android.R.drawable.ic_media_previous, "قبلی", pending(ACTION_PREV))
             .addAction(playIcon, if (playing) "توقف" else "پخش", pending(ACTION_TOGGLE))
             .addAction(android.R.drawable.ic_media_next, "بعدی", pending(ACTION_NEXT))
-            .setStyle(NotificationCompat.MediaStyle())
             .build()
     }
 }

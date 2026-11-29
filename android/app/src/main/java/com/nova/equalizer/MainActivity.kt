@@ -142,15 +142,17 @@ class MainActivity : ComponentActivity() {
     /** باز کردن فایل صوتی از اپ دیگر (Intent ACTION_VIEW / ACTION_SEND) */
     private fun handleAudioIntent(intent: Intent?) {
         if (intent == null || !::webView.isInitialized) return
-        val uri: Uri? = when (intent.action) {
+        val uri: Uri = (when (intent.action) {
             Intent.ACTION_VIEW -> intent.data
-            Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-            } else {
-                @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
-            }
+            Intent.ACTION_SEND ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                }
             else -> null
-        } ?: return
+        }) ?: return
         val type = intent.type ?: contentResolver.getType(uri) ?: ""
         if (!type.startsWith("audio") && !type.startsWith("video")) return
         val name = queryDisplayName(uri) ?: "آهنگ خارجی"
@@ -252,7 +254,8 @@ class MainActivity : ComponentActivity() {
                 val noisy = removedDevices.any {
                     it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                         it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                        it.type == AudioDeviceInfo.TYPE_LINE ||
+                        it.type == AudioDeviceInfo.TYPE_LINE_ANALOG ||
+                        it.type == AudioDeviceInfo.TYPE_LINE_DIGITAL ||
                         it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
                         it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
                         it.type == AudioDeviceInfo.TYPE_HEARING_AID ||
