@@ -1,0 +1,11 @@
+{
+  "name": "nova-player-site",
+  "private": true,
+  "version": "1.1.0",
+  "description": "صفحه دانلود + نسخه وب پلیر نُوا",
+  "scripts": {
+    "build": "node build-download.mjs",
+    "serve": "node build-download.mjs && python3 -m http.server 8080 -d public"
+  },
+  "license": "MIT"
+}

@@ -27,3 +27,6 @@ Thumbs.db
 # Desktop (Electron)
 desktop/node_modules/
 desktop/dist/
+
+# خروجی ساخت سایت دانلود (Vercel)
+public/
