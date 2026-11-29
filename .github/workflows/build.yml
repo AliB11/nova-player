@@ -1,0 +1,159 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, "arena/**"]
+    tags: ["v*"]
+    paths-ignore:
+      - "installers/**"
+      - "docs/**"
+      - "README.md"
+      - "CHANGELOG.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify synced web assets
+        run: |
+          set -e
+          cmp index.html android/app/src/main/assets/index.html
+          cmp index.html desktop/index.html
+          echo "assets synced OK"
+
+      - name: JS syntax check
+        run: |
+          python3 - <<'PY'
+          import re
+          html = open('index.html', encoding='utf-8').read()
+          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          assert scripts, 'no inline script found'
+          open('/tmp/nova.js', 'w', encoding='utf-8').write(scripts[0])
+          print(f'inline script: {len(scripts[0])} bytes')
+          PY
+          node --check /tmp/nova.js
+          echo "JS syntax OK"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Generate release keystore (ephemeral, CI only)
+        run: |
+          keytool -genkeypair -v -keystore android/release.keystore -alias nova \
+            -keyalg RSA -keysize 2048 -validity 3650 \
+            -storepass "$RELEASE_STORE_PASSWORD" -keypass "$RELEASE_KEY_PASSWORD" \
+            -dname "CN=Nova Player, OU=CI, O=Nova, L=Tehran, ST=Tehran, C=IR"
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || 'nova-ci-ephemeral-2026' }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD || 'nova-ci-ephemeral-2026' }}
+
+      - name: Build release APK
+        id: build
+        working-directory: android
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-build.log
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || 'nova-ci-ephemeral-2026' }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD || 'nova-ci-ephemeral-2026' }}
+          RELEASE_KEY_ALIAS: nova
+
+      - name: Verify APK
+        if: steps.build.outcome == 'success'
+        run: |
+          ls -lh android/app/build/outputs/apk/release/app-release.apk
+          unzip -l android/app/build/outputs/apk/release/app-release.apk | grep -E "index.html|classes.*dex" | head
+
+      - name: Upload APK artifact
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaPlayer-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 90
+
+      # گزارش ساخت و فایل APK در مخزن کامیت می‌شوند تا از هر جایی قابل دریافت باشند
+      - name: Publish build report and APK
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          mkdir -p docs
+          {
+            echo "# گزارش آخرین ساخت CI"
+            echo
+            echo "- زمان: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "- کامیت: \`${GITHUB_SHA}\`"
+            echo "- نتیجه: \`${{ steps.build.outcome }}\`"
+            echo
+            echo '## خطاهای مهم'
+            echo '```'
+            grep -nE "^e: |^w: |^FAILURE|What went wrong|Execution failed|^Caused by:|^> Task .*FAILED|error:|Unresolved|Could not (resolve|find|download)" \
+              /tmp/gradle-build.log 2>/dev/null | head -n 120 || echo "بدون خطا"
+            echo '```'
+            echo
+            echo '## انتهای لاگ'
+            echo '```'
+            tail -n 25 /tmp/gradle-build.log 2>/dev/null || echo "بدون لاگ"
+            echo '```'
+          } > docs/ci-build-log.md
+          STATUS="failed"
+          if [ -f "$APK" ]; then
+            cp "$APK" installers/NovaPlayer.apk
+            ls -lh installers/NovaPlayer.apk
+            STATUS="ok"
+          fi
+          git config user.name "nova-ci"
+          git config user.email "ci@nova-player.local"
+          git add -f docs/ci-build-log.md
+          if [ -f installers/NovaPlayer.apk ]; then git add -f installers/NovaPlayer.apk; fi
+          git commit -m "CI: گزارش ساخت + APK [skip ci]" || echo "nothing to commit"
+          if [ "${GITHUB_REF_TYPE}" = "branch" ]; then
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}" || echo "push skipped"
+          else
+            echo "روی تگ اجرا شده — کامیت گزارش انجام نمی‌شود"
+          fi
+          if [ "$STATUS" != "ok" ]; then
+            echo "::error::ساخت APK ناموفق بود — جزئیات در docs/ci-build-log.md"
+            exit 1
+          fi
+
+      - name: Publish GitHub Release on tags
+        if: startsWith(github.ref, 'refs/tags/v') && steps.build.outcome == 'success'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/app/build/outputs/apk/release/app-release.apk
+          name: Nova Player ${{ github.ref_name }}

@@ -20,7 +20,9 @@ function createWindow() {
     show: false,
     webPreferences: {
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false
     }
   });
 
@@ -28,10 +30,23 @@ function createWindow() {
   win.show();
   win.loadFile(path.join(__dirname, 'index.html'));
 
-  // F11 = تمام‌صفحه
+  // کلیدهای مدیا (کیبورد/ریموت/دکمه‌های لپ‌تاپ) → دستور به JS
   win.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && input.key === 'F11') {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'F11') {
       win.setFullScreen(!win.isFullScreen());
+      event.preventDefault();
+    } else if (input.key === 'MediaPlayPause') {
+      win.webContents.executeJavaScript("window.__nativeAction && window.__nativeAction('playpause')");
+      event.preventDefault();
+    } else if (input.key === 'MediaNextTrack') {
+      win.webContents.executeJavaScript("window.__nativeAction && window.__nativeAction('next')");
+      event.preventDefault();
+    } else if (input.key === 'MediaPreviousTrack') {
+      win.webContents.executeJavaScript("window.__nativeAction && window.__nativeAction('prev')");
+      event.preventDefault();
+    } else if (input.key === 'MediaStop') {
+      win.webContents.executeJavaScript("window.__nativeAction && window.__nativeAction('playpause')");
       event.preventDefault();
     }
   });
@@ -56,5 +71,8 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
-  app.quit();
+  // در macOS اپ تا خروج صریح باز می‌ماند
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
 });
