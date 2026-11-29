@@ -286,6 +286,15 @@ body.ecstasy #restoreBtn{display:flex;}
 #btnBackView{display:none;}
 #btnBackView.show{display:flex;}
 .pitem{content-visibility:auto;contain-intrinsic-size:auto 56px;}
+/* بنر دسترسی کتابخانه گوشی */
+#permBanner{
+  display:none;flex-direction:column;gap:8px;margin:4px 16px 8px;
+  padding:11px 13px;border-radius:16px 12px 18px 12px;
+  background:rgba(251,113,133,.10);border:1px solid rgba(251,113,133,.35);
+  font-size:.8rem;line-height:1.9;color:#fecdd3;
+}
+#permBanner .prow{display:flex;gap:8px;}
+#permBanner .obtn{flex:1;justify-content:center;}
 /* سرگروه آلبوم/خواننده */
 .grp{
   display:flex;align-items:center;gap:10px;padding:10px 12px;margin:2px 8px;cursor:pointer;
@@ -503,6 +512,13 @@ button:focus-visible, input:focus-visible, select:focus-visible{outline:2px soli
     <button class="obtn" id="btnBackView">← بازگشت</button>
     <span id="viewName">همه آهنگ‌ها</span>
   </div>
+  <div id="permBanner">
+    <span id="permBannerText">برای نمایش آهنگ‌های گوشی، دسترسی صدا لازم است.</span>
+    <div class="prow">
+      <button class="obtn primary" id="permGrant">اجازه می‌دهم</button>
+      <button class="obtn" id="permSettings" style="display:none">رفتن به تنظیمات اندروید</button>
+    </div>
+  </div>
   <div id="plist"></div>
   <div class="ops">
     <button class="obtn primary" id="btnAdd">
@@ -701,7 +717,7 @@ const STORE = (() => {
     settings: {}, favorites: [], playlists: [], stats: {}, session: null,
     eq: { preset: 'flat', gains: [0,0,0,0,0] }, layers: null, theme: 0,
     volume: 0.8, muted: false, shuffle: false, repeat: 0, bass: false,
-    sort: 'added', wakeLock: true, crossfade: 0, speed: 1
+    sort: 'added', wakeLock: true, crossfade: 0, speed: 1, deviceLib: []
   }, s);
 })();
 function saveStore(){
@@ -1726,13 +1742,33 @@ $('btnBackView').addEventListener('click', () => {
   else if($('drawer').classList.contains('open')){ $('drawer').classList.remove('open'); }
 });
 
-/* ---------- کتابخانه آهنگ‌های گوشی (پل اندروید) ---------- */
-let _deviceLibCount = 0;
+/* ---------- کتابخانه آهنگ‌های گوشی (پل اندروید) — جریان خودکار کامل ---------- */
+let _deviceLibCount = 0, _permDeniedCount = 0, _libFlowDone = false;
+function openLibraryDrawer(){
+  $('settingsPanel').classList.remove('open');
+  $('lyricsPanel').classList.remove('open');
+  renderPlaylist();
+  $('drawer').classList.add('open');
+}
+function updatePermBanner(){
+  const b = $('permBanner');
+  if(!hasDeviceBridge()){ b.style.display = 'none'; return; }
+  const granted = hasBridge('hasAudioPermission') && AndroidBridge.hasAudioPermission();
+  if(granted){ b.style.display = 'none'; return; }
+  b.style.display = 'flex';
+  const permanent = _permDeniedCount >= 2;
+  $('permGrant').style.display = permanent ? 'none' : '';
+  $('permSettings').style.display = permanent ? '' : 'none';
+  $('permBannerText').textContent = permanent
+    ? 'مجوز صدا قبلاً رد شده است. در تنظیمات اندروید، دسترسی «Music and audio» را برای نُوا فعال کن.'
+    : 'برای نمایش آهنگ‌های گوشی، دسترسی صدا لازم است.';
+}
 function loadDeviceLibrary(silent){
   if(!hasDeviceBridge()){ toast('این قابلیت فقط در اپ اندروید فعال است'); return; }
   try {
     if(!AndroidBridge.hasAudioPermission()){
       AndroidBridge.requestAudioPermission();
+      updatePermBanner();
       return; // نتیجه از طریق window.__devicePermResult برمی‌گردد
     }
     let arr = [];
@@ -1740,16 +1776,51 @@ function loadDeviceLibrary(silent){
     arr = arr.filter(t => t && t.id);
     PLAYER.addDeviceItems(arr);
     _deviceLibCount = arr.length;
+    // کش کتابخانه برای نمایش فوری در ورود بعدی
+    STORE.deviceLib = arr.slice(0, 3000).map(t => ({
+      id: t.id, title: t.title || 'بدون نام', artist: t.artist || '', album: t.album || '',
+      albumId: Number(t.albumId) || 0, duration: Number(t.duration) || 0, path: t.path || ''
+    }));
+    saveStore();
+    updatePermBanner();
     if(!silent){
       if(arr.length) toast(fa(arr.length) + ' آهنگ از گوشی اضافه شد');
       else toast('آهنگی در گوشی پیدا نشد');
     }
   } catch(e) { if(!silent) toast('خطا در خواندن کتابخانه گوشی'); }
 }
+// جریان ورود به اپ: لیست از کش فوراً + کشو باز + اسکن تازه در پس‌زمینه
+function initDeviceLibraryFlow(){
+  if(_libFlowDone || !hasDeviceBridge()) return;
+  _libFlowDone = true;
+  const granted = hasBridge('hasAudioPermission') && AndroidBridge.hasAudioPermission();
+  if(granted){
+    if(Array.isArray(STORE.deviceLib) && STORE.deviceLib.length){
+      PLAYER.addDeviceItems(STORE.deviceLib); // نمایش فوری — بدون انتظار برای اسکن
+    }
+    openLibraryDrawer();
+    updatePermBanner();
+    setTimeout(() => loadDeviceLibrary(true), 80); // اسکن تازه و بی‌صدا
+  } else {
+    openLibraryDrawer();
+    updatePermBanner();
+    if(hasBridge('requestAudioPermission')) setTimeout(() => AndroidBridge.requestAudioPermission(), 500);
+  }
+}
+window.__nativeReady = () => initDeviceLibraryFlow();
 window.__devicePermResult = ok => {
-  if(ok) loadDeviceLibrary(true);
-  else toast('دسترسی به آهنگ‌های گوشی داده نشد — از دکمه «آهنگ‌های گوشی» می‌توانید دوباره تلاش کنید');
+  if(ok){
+    _permDeniedCount = 0;
+    loadDeviceLibrary(true);
+    openLibraryDrawer(); // بلافاصله لیست را نشان بده
+  } else {
+    _permDeniedCount++;
+    updatePermBanner();
+    toast('دسترسی به آهنگ‌های گوشی داده نشد');
+  }
 };
+$('permGrant').addEventListener('click', () => { if(hasDeviceBridge()) AndroidBridge.requestAudioPermission(); });
+$('permSettings').addEventListener('click', () => bridgeCall('openAppSettings'));
 // باز کردن فایل صوتی از اپ دیگر (اندروید: Intent) یا از Electron
 window.__openAudioUri = (uri, name) => {
   if(!uri) return;
@@ -2389,7 +2460,7 @@ $('restoreBtn').addEventListener('click', () => {
   document.body.classList.remove('ecstasy');
   if(document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
 });
-$('btnDrawer').addEventListener('click', () => { $('settingsPanel').classList.remove('open'); renderPlaylist(); $('drawer').classList.add('open'); });
+$('btnDrawer').addEventListener('click', () => { $('settingsPanel').classList.remove('open'); updatePermBanner(); renderPlaylist(); $('drawer').classList.add('open'); });
 $('btnCloseDrawer').addEventListener('click', () => $('drawer').classList.remove('open'));
 $('btnAdd').addEventListener('click', () => $('fileInput').click());
 $('fileInput').addEventListener('change', e => {
@@ -2610,18 +2681,14 @@ $('hzCustom').addEventListener('change', e => {
   if(v >= 400 && v <= 560) setTuning(v);
   else { updateSettingsUI(); toast('مقدار بین ۴۰۰ تا ۵۶۰ هرتز باشد'); }
 });
-// کتابخانه گوشی — بارگذاری خودکار همه آهنگ‌ها هنگام ورود به پلیر (مانند پلیر شیاومی)
+// کتابخانه گوشی — جریان خودکار از طریق __nativeReady آغاز می‌شود؛
+// اینجا فقط fallback فوری (در صورت تأخیر رویداد) + دکمه دستی
 if(hasDeviceBridge()){
   const lb = $('btnLibrary');
   lb.style.display = '';
-  lb.addEventListener('click', () => loadDeviceLibrary(false));
-  if(hasBridge('hasAudioPermission') && AndroidBridge.hasAudioPermission()){
-    // مجوز قبلاً داده شده: بی‌صدا و بلافاصله اسکن کن
-    loadDeviceLibrary(true);
-  } else if(hasBridge('requestAudioPermission')){
-    // اولین اجرا: دیالوگ مجوز بلافاصله نمایش داده می‌شود
-    setTimeout(() => AndroidBridge.requestAudioPermission(), 500);
-  }
+  lb.addEventListener('click', () => { _libFlowDone = true; openLibraryDrawer(); loadDeviceLibrary(false); });
+  updatePermBanner();
+  setTimeout(initDeviceLibraryFlow, 350); // fallback اگر onPageFinished دیر برسد
 }
 // اعمال تنظیمات ذخیره‌شده (مثلاً کوک ۴۳۲) روی پخش‌پخش‌کن فعلی
 TUNE.ratio = SETTINGS.hz / 440;
