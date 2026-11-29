@@ -118,8 +118,15 @@ jobs:
             echo "- کامیت: \`${GITHUB_SHA}\`"
             echo "- نتیجه: \`${{ steps.build.outcome }}\`"
             echo
+            echo '## خطاهای مهم'
             echo '```'
-            tail -n 150 /tmp/gradle-build.log 2>/dev/null || echo "بدون لاگ"
+            grep -nE "^e: |^w: |^FAILURE|What went wrong|Execution failed|^Caused by:|^> Task .*FAILED|error:|Unresolved|Could not (resolve|find|download)" \
+              /tmp/gradle-build.log 2>/dev/null | head -n 120 || echo "بدون خطا"
+            echo '```'
+            echo
+            echo '## انتهای لاگ'
+            echo '```'
+            tail -n 25 /tmp/gradle-build.log 2>/dev/null || echo "بدون لاگ"
             echo '```'
           } > docs/ci-build-log.md
           STATUS="failed"
