@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -116,6 +117,9 @@ class MainActivity : ComponentActivity() {
                 super.onPageFinished(view, url)
                 pendingIntent?.let { handleAudioIntent(it) }
                 pendingIntent = null
+                // اکنون پل آماده است — جریان کتابخانه گوشی را در JS آغاز کن
+                // (حذف ریسک تأخیر در تزریق AndroidBridge)
+                jsCall("window.__nativeReady && window.__nativeReady()")
             }
 
             /** سرو‌کردن همه‌چیز از مبدأ یکسان HTTPS — asset، آهنگ‌های MediaStore (با Range) و کاور آلبوم */
@@ -460,6 +464,25 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun requestAudioFocus() {
             runOnUiThread { this@MainActivity.requestAudioFocus() }
+        }
+
+        /** باز کردن صفحه تنظیمات اپ در اندروید — وقتی مجوز «برای همیشه» رد شده باشد */
+        @JavascriptInterface
+        fun openAppSettings() {
+            runOnUiThread {
+                try {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:$packageName")
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (e: Exception) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_SETTINGS))
+                    } catch (_: Exception) {}
+                }
+            }
         }
 
         @JavascriptInterface
