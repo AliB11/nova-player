@@ -1,7 +1,7 @@
 # گزارش آخرین ساخت CI
 
-- زمان: 2026-11-29T07:07:27Z
-- کامیت: `7df5df94ee56723bf08ab014da2d257aad0c5b53`
+- زمان: 2026-11-29T07:10:03Z
+- کامیت: `81a8c7adf6120d83269fbe645857c8d202c8806e`
 - نتیجه: `success`
 
 ## خطاهای مهم
@@ -33,6 +33,6 @@
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 46s
+BUILD SUCCESSFUL in 1m 42s
 46 actionable tasks: 46 executed
 ```
