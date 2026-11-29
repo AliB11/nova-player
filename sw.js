@@ -1,6 +1,6 @@
 /* نُوا پلیر — Service Worker: کش آفلاین پوسته اپ */
-const CACHE = 'nova-v1';
-const PRECACHE = ['./index.html', './manifest.webmanifest'];
+const CACHE = 'nova-v2';
+const PRECACHE = ['./index.html', './manifest.webmanifest', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -24,9 +24,11 @@ self.addEventListener('fetch', e => {
     e.respondWith(
       fetch(req).then(res => {
         const copy = res.clone();
-        caches.open(CACHE).then(c => c.put('./index.html', copy));
+        caches.open(CACHE).then(c => c.put('./index.html', copy)).catch(() => {});
         return res;
-      }).catch(() => caches.match('./index.html'))
+      }).catch(() => caches.match('./index.html').then(hit => hit || new Response('', {
+        status: 503, statusText: 'Offline'
+      })))
     );
     return;
   }
@@ -35,9 +37,9 @@ self.addEventListener('fetch', e => {
     caches.match(req).then(hit => hit || fetch(req).then(res => {
       if (res && (res.status === 200 || res.type === 'opaque')) {
         const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(req, copy));
+        caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
       }
       return res;
-    }).catch(() => hit))
+    }).catch(() => new Response('', { status: 503, statusText: 'Offline' })))
   );
 });

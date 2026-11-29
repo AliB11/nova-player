@@ -190,7 +190,7 @@ footer a{color:var(--a1); text-decoration:none;}
         <small>اکولایزر کیهانی ۵ لایه · کوک ۴۳۲ هرتز</small>
       </div>
     </div>
-    <span class="chip"><span class="dot"></span> نسخه ۱.۴ · اندروید</span>
+    <span class="chip"><span class="dot"></span> نسخه __APP_VERSION_SHORT_FA__ · اندروید</span>
   </header>
 
   <div class="hero">
@@ -201,7 +201,7 @@ footer a{color:var(--a1); text-decoration:none;}
       <div class="meta">
         <span class="chip"><b>۰.۳</b> مگابایت</span>
         <span class="chip">اندروید <b>۷.۰+</b></span>
-        <span class="chip">نسخه <b>۱.۴</b></span>
+        <span class="chip">نسخه <b>__APP_VERSION_SHORT_FA__</b></span>
         <span class="chip">فایل <b>امضاشده</b></span>
       </div>
     </div>
@@ -212,13 +212,14 @@ footer a{color:var(--a1); text-decoration:none;}
   </div>
 
   <div class="action">
-    <a class="btn-dl" id="dlBtn" href="NovaPlayer.apk" download="NovaPlayer-1.4.0.apk" rel="noopener">
+    <a class="btn-dl" id="dlBtn" href="NovaPlayer.apk" download="NovaPlayer-__APP_VERSION__.apk" rel="noopener">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/>
       </svg>
-      <span class="txt">دانلود APK<small>نسخه ۱.۴ · ۰.۳ مگابایت</small></span>
+      <span class="txt">دانلود APK<small>نسخه __APP_VERSION_SHORT_FA__ · __APK_SIZE_MB_FA__ مگابایت</small></span>
     </a>
     <div class="note">دانلود مستقیم از همین دامنه انجام می‌شود — <b>بدون واسطه و بدون ثبت‌نام</b>.</div>
+    <div class="note" style="color:#fbbf24">اگر نسخه ۱.۴ یا قدیمی‌تر را نصب کرده‌اید، به‌دلیل تغییر کلید امضا یک‌بار آن را حذف کنید؛ از نسخه ۱.۵ به بعد آپدیت‌ها بدون حذف نصب می‌شوند.</div>
     <div id="prog" aria-live="polite">
       <div class="row"><span id="progLabel">در حال دانلود…</span><span id="progPct">۰٪</span></div>
       <div class="bar"><div class="fill" id="progFill"></div></div>
@@ -270,7 +271,7 @@ footer a{color:var(--a1); text-decoration:none;}
       </div>
       <div class="card">
         <div class="k">حجم</div>
-        <div class="v">۲۸۸٬۶۳۵ بایت · ۰.۲۷ مگابایت</div>
+        <div class="v" id="apkSize" data-bytes="__APK_SIZE_BYTES__">—</div>
       </div>
       <div class="card">
         <div class="k">بسته (Package)</div>
@@ -282,8 +283,8 @@ footer a{color:var(--a1); text-decoration:none;}
       </div>
       <div class="card" style="grid-column:1/-1">
         <div class="k">SHA-256</div>
-        <div class="v truncate"><span class="hash">f59fee8a8c2c605dbb5dba2496ce05fa159b53b710c8a67750a9fdecfc95722a</span>
-          <button class="copy" data-copy="f59fee8a8c2c605dbb5dba2496ce05fa159b53b710c8a67750a9fdecfc95722a" type="button">کپی</button>
+        <div class="v truncate"><span class="hash" id="apkHash">__APK_SHA256__</span>
+          <button class="copy" data-copy="__APK_SHA256__" id="copyHash" type="button">کپی</button>
         </div>
       </div>
     </div>
@@ -377,11 +378,33 @@ footer a{color:var(--a1); text-decoration:none;}
   var pctEl = document.getElementById("progPct");
   var label = document.getElementById("progLabel");
   var APK = btn.getAttribute("href");
+  var sizeEl = document.getElementById("apkSize");
+  var hashEl = document.getElementById("apkHash");
+  var copyHash = document.getElementById("copyHash");
+
+  function faNum(n){
+    return fa(String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "٬"));
+  }
+  // حجم/هش/نسخه در زمان build از روی APK تزریق می‌شوند (بدون fetch در مرورگر)
+  (function initApkInfo(){
+    var bytes = Number(sizeEl.getAttribute("data-bytes")) || 0;
+    if(bytes > 0){
+      sizeEl.textContent = faNum(bytes) + " بایت · " +
+        fa((bytes / 1048576).toFixed(2).replace(".", "٫")) + " مگابایت";
+    } else sizeEl.textContent = "—";
+    var h = (hashEl.textContent || "").trim();
+    if(!/^[a-f0-9]{64}$/.test(h)){
+      hashEl.textContent = "—";
+      copyHash.style.display = "none";
+    } else {
+      copyHash.setAttribute("data-copy", h);
+    }
+  })();
 
   function saveBlob(blob){
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "NovaPlayer-1.4.0.apk";
+    a.download = "NovaPlayer-__APP_VERSION__.apk";
     document.body.appendChild(a);
     a.click();
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 5000);

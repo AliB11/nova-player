@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
         private const val WEB_HOST = "appassets.androidplatform.net"
         private const val WEB_ORIGIN = "https://$WEB_HOST"
         private const val ALBUM_ART_URI = "content://media/external/audio/albumart"
-        private const val ASSET_VERSION = "140" // با versionName همگام نگه داشته شود
+        private const val ASSET_VERSION = "150" // با versionName همگام نگه داشته شود
     }
 
 
@@ -67,19 +67,24 @@ class MainActivity : ComponentActivity() {
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var fileChooserLauncher: ActivityResultLauncher<android.content.Intent>
     private lateinit var permissionLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var notifPermissionLauncher: ActivityResultLauncher<String>
     private var audioFocusRequest: AudioFocusRequest? = null
     private var audioDeviceCallback: AudioDeviceCallback? = null
     private var pendingIntent: Intent? = null
     private var pageReady = false
     private var permissionAskedThisSession = false
+    private var notifPermissionAsked = false
+    private var playbackServiceStarted = false
+    private var lastPlaybackTitle = "نُوا پلیر"
+    private var lastPlaybackArtist = ""
+    private var lastPlaybackPlaying = false
 
     @Suppress("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingIntent = intent
 
-        // صفحه هنگام پخش موسیقی خاموش نشود
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // روشن ماندن صفحه فقط هنگام پخش و بر اساس تنظیم کاربر (پل setKeepScreenOn) فعال می‌شود
 
         fileChooserLauncher = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
@@ -98,6 +103,13 @@ class MainActivity : ComponentActivity() {
             val granted = grants.values.any { it }
             notifyPermissionResult(granted)
             if (granted) pushLibraryAsync() // چارچوب PUSH: بلافاصله پس از اجازه، کتابخانه به صفحه می‌رود
+        }
+
+        notifPermissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            // اگر کاربر اجازه داد، اعلان سرویس در حال اجرا با اطلاعات آخر دوباره ساخته می‌شود
+            if (granted && playbackServiceStarted) startPlaybackServiceInternal()
         }
 
         webView = WebView(this)
@@ -155,6 +167,10 @@ class MainActivity : ComponentActivity() {
                         )
                         path.startsWith("/art/") -> serveAlbumArt(
                             path.removePrefix("/art/").toLongOrNull() ?: return null
+                        )
+                        path.startsWith("/external/") -> serveExternal(
+                            path.removePrefix("/external/"),
+                            request.requestHeaders
                         )
                         else -> null
                     }
@@ -262,6 +278,48 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun hasNotificationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return true
+        return ContextCompat.checkSelfPermission(
+            this, Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /** در اندروید ۱۳+ بدون این مجوز، اعلان کنترل پخش نمایش داده نمی‌شود */
+    private fun ensureNotificationPermission() {
+        if (hasNotificationPermission() || notifPermissionAsked) return
+        notifPermissionAsked = true
+        try {
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } catch (_: Exception) {}
+    }
+
+    private fun startPlaybackServiceInternal() {
+        val i = Intent(this, PlaybackService::class.java).apply {
+            action = PlaybackService.ACTION_START
+            putExtra("title", lastPlaybackTitle)
+            putExtra("artist", lastPlaybackArtist)
+            putExtra("playing", lastPlaybackPlaying)
+        }
+        playbackServiceStarted = true
+        try {
+            ContextCompat.startForegroundService(this, i)
+        } catch (_: Exception) {
+            try { startService(i) } catch (_: Exception) {}
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioFocusRequest?.let { am.abandonAudioFocusRequest(it) }
+            audioFocusRequest = null
+        } else {
+            @Suppress("DEPRECATION")
+            am.abandonAudioFocus(null)
+        }
+    }
+
     private fun jsCall(expr: String) {
         if (!::webView.isInitialized) return
         webView.post { webView.evaluateJavascript(expr, null) }
@@ -323,67 +381,86 @@ class MainActivity : ComponentActivity() {
     /** پخش آهنگ MediaStore با پشتیبانی کامل Range (سیک روان) از مبدأ یکسان */
     private fun serveMedia(mediaId: Long, headers: Map<String, String>?): WebResourceResponse? {
         val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
-        val pfd = contentResolver.openFileDescriptor(uri, "r") ?: return notFound()
-        val total = pfd.statSize
-        var start = 0L
-        var end = total - 1
-        var partial = false
-        val range = headers?.get("Range")
-        if (range != null && range.startsWith("bytes=")) {
-            val m = Regex("bytes=(\\d*)-(\\d*)").find(range)
-            if (m != null) {
-                val s = m.groupValues[1]
-                val e = m.groupValues[2]
-                if (s.isNotEmpty()) {
-                    start = s.toLong()
-                    end = if (e.isNotEmpty()) e.toLong() else total - 1
-                } else if (e.isNotEmpty()) {
-                    // پسوند بازه: آخرین N بایت
-                    start = (total - e.toLong()).coerceAtLeast(0)
-                    end = total - 1
+        val mime = try { contentResolver.getType(uri) } catch (_: Exception) { null } ?: "audio/mpeg"
+        return serveUri(uri, headers, mime)
+    }
+
+    /** فایل صوتی باز‌شده از اپ دیگر (content://) هم از مبدأ یکسان سرو می‌شود تا WebAudio ساکت نشود */
+    private fun serveExternal(encoded: String, headers: Map<String, String>?): WebResourceResponse? {
+        val raw = try { Uri.decode(encoded) } catch (_: Exception) { return notFound() }
+        val uri = try { Uri.parse(raw) } catch (_: Exception) { return notFound() }
+        if (uri.scheme != "content" && uri.scheme != "file") return notFound()
+        val mime = try { contentResolver.getType(uri) } catch (_: Exception) { null } ?: "audio/mpeg"
+        return serveUri(uri, headers, mime)
+    }
+
+    /** سرو هر Uri با پشتیبانی Range — مشترک بین کتابخانه و فایل خارجی */
+    private fun serveUri(uri: Uri, headers: Map<String, String>?, mime: String): WebResourceResponse? {
+        val pfd = try { contentResolver.openFileDescriptor(uri, "r") } catch (_: Exception) { null }
+            ?: return notFound()
+        try {
+            val total = pfd.statSize
+            var start = 0L
+            var end = total - 1
+            var partial = false
+            val range = headers?.entries?.firstOrNull { it.key.equals("Range", true) }?.value
+            if (range != null && range.startsWith("bytes=")) {
+                val m = Regex("bytes=(\\d*)-(\\d*)").find(range)
+                if (m != null) {
+                    val s = m.groupValues[1]
+                    val e = m.groupValues[2]
+                    if (s.isNotEmpty()) {
+                        start = s.toLongOrNull() ?: 0L
+                        end = if (e.isNotEmpty()) (e.toLongOrNull() ?: (total - 1)) else total - 1
+                    } else if (e.isNotEmpty()) {
+                        // پسوند بازه: آخرین N بایت
+                        start = (total - (e.toLongOrNull() ?: 0L)).coerceAtLeast(0)
+                        end = total - 1
+                    }
+                    partial = start > 0 || end < total - 1
                 }
-                partial = start > 0 || end < total - 1
             }
-        }
-        if (total <= 0 || start >= total) {
-            try { pfd.close() } catch (_: Exception) {}
-            return WebResourceResponse(
-                "audio/mpeg", null, 416, "Range Not Satisfiable",
-                mapOf("Content-Range" to "bytes */$total"),
-                ByteArrayInputStream(ByteArray(0))
-            )
-        }
-        if (end >= total) end = total - 1
-        val len = end - start + 1
-        val stream = object : FileInputStream(pfd.fileDescriptor) {
-            @Throws(IOException::class)
-            override fun close() {
+            if (total <= 0 || start >= total) {
                 try { pfd.close() } catch (_: Exception) {}
-                super.close()
+                return WebResourceResponse(
+                    "audio/mpeg", null, 416, "Range Not Satisfiable",
+                    mapOf("Content-Range" to "bytes */$total"),
+                    ByteArrayInputStream(ByteArray(0))
+                )
             }
-        }
-        if (start > 0) {
-            var skipped = 0L
-            while (skipped < start) {
-                val n = stream.skip(start - skipped)
-                if (n <= 0) break
-                skipped += n
+            if (end >= total) end = total - 1
+            if (end < start) end = start
+            val len = end - start + 1
+            val stream = object : FileInputStream(pfd.fileDescriptor) {
+                @Throws(IOException::class)
+                override fun close() {
+                    try { pfd.close() } catch (_: Exception) {}
+                    super.close()
+                }
             }
+            if (start > 0) {
+                var skipped = 0L
+                while (skipped < start) {
+                    val n = stream.skip(start - skipped)
+                    if (n <= 0) break
+                    skipped += n
+                }
+            }
+            val h = HashMap<String, String>()
+            h["Accept-Ranges"] = "bytes"
+            h["Content-Length"] = len.toString()
+            var status = 200
+            var msg = "OK"
+            if (partial) {
+                h["Content-Range"] = "bytes $start-$end/$total"
+                status = 206
+                msg = "Partial Content"
+            }
+            return WebResourceResponse(mime, null, status, msg, h, BoundedInputStream(stream, len))
+        } catch (e: Exception) {
+            try { pfd.close() } catch (_: Exception) {}
+            return notFound()
         }
-        val h = HashMap<String, String>()
-        h["Accept-Ranges"] = "bytes"
-        h["Content-Length"] = len.toString()
-        var status = 200
-        var msg = "OK"
-        if (partial) {
-            h["Content-Range"] = "bytes $start-$end/$total"
-            status = 206
-            msg = "Partial Content"
-        }
-        return WebResourceResponse(
-            contentResolver.getType(uri) ?: "audio/mpeg",
-            null, status, msg, h, BoundedInputStream(stream, len)
-        )
     }
 
     private fun serveAlbumArt(albumId: Long): WebResourceResponse {
@@ -599,21 +676,38 @@ class MainActivity : ComponentActivity() {
         /** شروع/به‌روزرسانی سرویس پخش پس‌زمینه + اعلان */
         @JavascriptInterface
         fun startPlaybackService(title: String, artist: String, playing: Boolean) {
-            val i = Intent(this@MainActivity, PlaybackService::class.java).apply {
-                action = PlaybackService.ACTION_START
-                putExtra("title", title)
-                putExtra("artist", artist)
-                putExtra("playing", playing)
+            runOnUiThread {
+                lastPlaybackTitle = title
+                lastPlaybackArtist = artist
+                lastPlaybackPlaying = playing
+                ensureNotificationPermission()
+                startPlaybackServiceInternal()
             }
-            ContextCompat.startForegroundService(this@MainActivity, i)
         }
 
         @JavascriptInterface
         fun stopPlaybackService() {
-            val i = Intent(this@MainActivity, PlaybackService::class.java).apply {
-                action = PlaybackService.ACTION_STOP
+            runOnUiThread {
+                playbackServiceStarted = false
+                try { stopService(Intent(this@MainActivity, PlaybackService::class.java)) } catch (_: Exception) {}
             }
-            startService(i)
+        }
+
+        /** روشن/خاموش نگه‌داشتن صفحه — همگام با تنظیم کاربر در صفحه */
+        @JavascriptInterface
+        fun setKeepScreenOn(on: Boolean) {
+            runOnUiThread {
+                if (on) {
+                    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun abandonAudioFocus() {
+            runOnUiThread { this@MainActivity.abandonAudioFocus() }
         }
 
         /** بستن اپ (وقتی دکمه بازگشت در JS چیزی برای بستن نداشت) */
@@ -667,6 +761,14 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         audioDeviceCallback?.let { am.unregisterAudioDeviceCallback(it) }
+        abandonAudioFocus()
+        if (::webView.isInitialized && PlaybackService.webViewRef?.get() === webView) {
+            PlaybackService.webViewRef = null
+        }
+        // با بسته‌شدن واقعی اپ، سرویس نامرئی/FGS باقی نماند (در حالت background یا config change اجرا می‌ماند)
+        if (isFinishing) {
+            try { stopService(Intent(this, PlaybackService::class.java)) } catch (_: Exception) {}
+        }
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }
