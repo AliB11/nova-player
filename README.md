@@ -17,8 +17,12 @@
 | ![desktop](docs/desktop.png) | ![mobile](docs/mobile.png) |
 
 **⬇️ دانلود نسخه نصبی:**
-[![Android](https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white)](installers/NovaPlayer.apk)
-[![Windows](https://img.shields.io/badge/Windows-Setup-0078D4?logo=windows&logoColor=white)](installers/NovaPlayer-Setup-1.2.0.exe)
+[![Android](https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white)](https://nova-player-psi.vercel.app/)
+[![Windows](https://img.shields.io/badge/Windows-Setup-0078D4?logo=windows&logoColor=white)](installers/NovaPlayer-Setup-1.1.0.exe)
+
+**📲 دانلود مستقیم روی گوشی:** [nova-player-psi.vercel.app](https://nova-player-psi.vercel.app/) — اسکن QR ↓
+
+<a href="https://nova-player-psi.vercel.app/"><img src="docs/download-qr.png" width="180" alt="QR دانلود نُوا پلیر"></a>
 
 </div>
 
@@ -74,7 +78,9 @@
 
 ## 🚀 اجرای نسخه وب
 
-`index.html` را در مرورگر باز کنید — یا با یک سرور محلی:
+نسخه آنلاین: [nova-player-psi.vercel.app/app/](https://nova-player-psi.vercel.app/app/)
+
+یا `index.html` را در مرورگر باز کنید — یا با یک سرور محلی:
 
 ```bash
 python -m http.server 8080
@@ -82,6 +88,15 @@ python -m http.server 8080
 ```
 
 نسخه وب یک **PWA** قابل نصب است (مانیفست + Service Worker) و بدون اینترنت هم کار می‌کند.
+## 🌐 استقرار صفحه دانلود (Vercel)
+
+صفحه دانلود و نسخه وب پلیر روی Vercel میزبانی می‌شوند. فایل APK داخل همین مخزن است و در زمان build کپی می‌شود:
+
+```bash
+node build-download.mjs   # خروجی: public/ (صفحه دانلود + APK + نسخه وب در app/)
+```
+
+پروژه Vercel به مخزن و شاخه `main` وصل است؛ با هر push خودکار دیپلوی می‌شود.
 
 ## 📱 ساخت APK اندروید
 
@@ -103,7 +118,7 @@ cd android
 [![دانلود از Releases](https://img.shields.io/badge/دانلود-آخرین%20Release-8b5cf6?logo=github)](../../releases/latest)
 
 ### نصب روی گوشی
-1. `NovaPlayer.apk` را به گوشی منتقل کنید
+1. صفحه دانلود [nova-player-psi.vercel.app](https://nova-player-psi.vercel.app/) را روی گوشی باز کنید (یا QR را اسکن کنید) و فایل را دانلود کنید
 2. روی فایل بزنید و «نصب از منابع ناشناس» را اجازه دهید
 3. **نُوا پلیر** را اجرا کنید و دکمه پخش را لمس کنید 🎵
 4. برای گوش دادن به آهنگ‌های خود گوشی: **لیست پخش → آهنگ‌های گوشی** و اجازه دسترسی را تأیید کنید
@@ -142,6 +157,7 @@ npm run dist
 │       ├── MainActivity.kt              # WebView + پل MediaStore + فوکوس صوتی
 │       └── PlaybackService.kt           # سرویس پخش پس‌زمینه + اعلان
 ├── desktop/                # اپ ویندوز Electron (نصاب NSIS)
+├── download/               # صفحه دانلود APK (فارسی + QR) — روی Vercel
 ├── installers/             # نسخه‌های نصبی آماده (APK + EXE)
 ├── docs/                   # اسکرین‌شات‌ها، آیکون و گزارش تحقیق امکانات
 ├── .github/workflows/      # بیلد خودکار APK

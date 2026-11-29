@@ -28,5 +28,5 @@ Thumbs.db
 desktop/node_modules/
 desktop/dist/
 
-# گزارش ساخت CI (خودکار تولید می‌شود)
-docs/ci-build-log.md
+# خروجی ساخت سایت دانلود (Vercel)
+public/
