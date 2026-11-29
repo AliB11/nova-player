@@ -1,0 +1,95 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, "arena/**"]
+    paths-ignore:
+      - "installers/**"
+      - "docs/**"
+      - "README.md"
+      - "CHANGELOG.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify synced web assets
+        run: |
+          set -e
+          cmp index.html android/app/src/main/assets/index.html
+          cmp index.html desktop/index.html
+          echo "assets synced OK"
+
+      - name: JS syntax check
+        run: |
+          python3 - <<'PY'
+          import re
+          html = open('index.html', encoding='utf-8').read()
+          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          assert scripts, 'no inline script found'
+          open('/tmp/nova.js', 'w', encoding='utf-8').write(scripts[0])
+          print(f'inline script: {len(scripts[0])} bytes')
+          PY
+          node --check /tmp/nova.js
+          echo "JS syntax OK"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Generate release keystore (ephemeral, CI only)
+        run: |
+          keytool -genkeypair -v -keystore android/release.keystore -alias nova \
+            -keyalg RSA -keysize 2048 -validity 3650 \
+            -storepass "$RELEASE_STORE_PASSWORD" -keypass "$RELEASE_KEY_PASSWORD" \
+            -dname "CN=Nova Player, OU=CI, O=Nova, L=Tehran, ST=Tehran, C=IR"
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || 'nova-ci-ephemeral-2026' }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD || 'nova-ci-ephemeral-2026' }}
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --stacktrace
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || 'nova-ci-ephemeral-2026' }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD || 'nova-ci-ephemeral-2026' }}
+          RELEASE_KEY_ALIAS: nova
+
+      - name: Verify APK
+        run: |
+          ls -lh android/app/build/outputs/apk/release/app-release.apk
+          unzip -l android/app/build/outputs/apk/release/app-release.apk | grep -E "index.html|classes.*dex" | head
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaPlayer-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 90
+
+      - name: Publish GitHub Release on tags
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/app/build/outputs/apk/release/app-release.apk
+          name: Nova Player ${{ github.ref_name }}

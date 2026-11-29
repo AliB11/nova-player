@@ -1,7 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.kotlin.compose)
 }
 
 android {
@@ -22,32 +21,52 @@ android {
         applicationId = "com.nova.equalizer"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
+    // امضای release فقط اگر کلید محلی + متغیرهای محیطی موجود باشد؛
+    // در غیر این صورت خروجی با کلید debug امضا می‌شود (قابل نصب).
+    // رمزها هرگز در مخزن نیستند — در CI از Secrets می‌آیند.
+    val releaseKeystore = rootProject.file("release.keystore")
+    val hasReleaseKey = releaseKeystore.exists()
+    val envStorePassword = System.getenv("RELEASE_STORE_PASSWORD")
+    val envKeyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+    val envKeyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: "nova"
+
     signingConfigs {
-        create("release") {
-            storeFile = rootProject.file("release.keystore")
-            storePassword = "nova-player-2026"
-            keyAlias = "nova"
-            keyPassword = "nova-player-2026"
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = envStorePassword ?: ""
+                keyAlias = envKeyAlias
+                keyPassword = envKeyPassword ?: ""
+            }
         }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            if (hasReleaseKey) {
+                if (envStorePassword.isNullOrBlank() || envKeyPassword.isNullOrBlank()) {
+                    error(
+                        "release.keystore پیدا شد اما RELEASE_STORE_PASSWORD / " +
+                            "RELEASE_KEY_PASSWORD تنظیم نشده است."
+                    )
+                }
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.activity.ktx)
 }
