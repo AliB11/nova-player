@@ -20,6 +20,8 @@ import android.provider.OpenableColumns
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -33,14 +35,31 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
 import java.lang.ref.WeakReference
 
 /**
  * میزبان WebView برای وب‌اپ تک‌فایلی «نُوا پلیر»
- * بارگذاری از assets، انتخاب فایل، پل کتابخانه آهنگ‌های گوشی (MediaStore)،
- * سرویس پخش پس‌زمینه، فوکوس صوتی، جدا شدن هدفون و باز کردن فایل از اپ‌های دیگر
+ * بارگذاری از یک مبدأ یکسان HTTPS (asset + آهنگ‌های MediaStore با پشتیبانی Range)،
+ * پل کتابخانه آهنگ‌های گوشی، سرویس پخش پس‌زمینه، فوکوس صوتی و جدا شدن هدفون
+ *
+ * نکته مهم: پخش آهنگ‌های گوشی از مبدأ یکسان با صفحه انجام می‌شود (appassets.androidplatform.net)
+ * تا WebAudio (MediaElementSourceNode) بر اساس قانون CORS بی‌صدا نشود؛
+ * پخش مستقیم content:// از صفحه file:// ممکن است در تحلیل‌گر فرکانس سکوت تولید کند.
  */
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        private const val WEB_HOST = "appassets.androidplatform.net"
+        private const val WEB_ORIGIN = "https://$WEB_HOST"
+        private const val ALBUM_ART_URI = "content://media/external/audio/albumart"
+    }
+
 
     private lateinit var webView: WebView
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
@@ -98,6 +117,31 @@ class MainActivity : ComponentActivity() {
                 pendingIntent?.let { handleAudioIntent(it) }
                 pendingIntent = null
             }
+
+            /** سرو‌کردن همه‌چیز از مبدأ یکسان HTTPS — asset، آهنگ‌های MediaStore (با Range) و کاور آلبوم */
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest
+            ): WebResourceResponse? {
+                val url = request.url
+                if (url.host != WEB_HOST) return null
+                val path = url.path ?: return null
+                return try {
+                    when {
+                        path.startsWith("/assets/") -> serveAsset(path.removePrefix("/assets/"))
+                        path.startsWith("/media/") -> serveMedia(
+                            path.removePrefix("/media/").toLongOrNull() ?: return null,
+                            request.requestHeaders
+                        )
+                        path.startsWith("/art/") -> serveAlbumArt(
+                            path.removePrefix("/art/").toLongOrNull() ?: return null
+                        )
+                        else -> null
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+            }
         }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
@@ -128,9 +172,9 @@ class MainActivity : ComponentActivity() {
 
         setContentView(webView)
         hideSystemBars()
-        requestAudioFocus()
         registerNoisyCallback()
-        webView.loadUrl("file:///android_asset/index.html")
+        // فوکوس صوتی فقط هنگام شروع پخش از JS درخواست می‌شود (نه هنگام ورود به اپ)
+        webView.loadUrl("$WEB_ORIGIN/assets/index.html")
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -190,6 +234,7 @@ class MainActivity : ComponentActivity() {
         }
 
     private fun notifyPermissionResult(granted: Boolean) {
+        if (!::webView.isInitialized) return
         webView.post {
             webView.evaluateJavascript(
                 "window.__devicePermResult && window.__devicePermResult($granted)", null
@@ -202,7 +247,146 @@ class MainActivity : ComponentActivity() {
         webView.post { webView.evaluateJavascript(expr, null) }
     }
 
+    /* ---------- سرو‌کردن محتوا از مبدأ یکسان ---------- */
+
+    private fun assetMime(name: String): String = when {
+        name.endsWith(".html") -> "text/html"
+        name.endsWith(".js") -> "application/javascript"
+        name.endsWith(".css") -> "text/css"
+        name.endsWith(".json") || name.endsWith(".webmanifest") -> "application/json"
+        name.endsWith(".svg") -> "image/svg+xml"
+        name.endsWith(".png") -> "image/png"
+        name.endsWith(".jpg") || name.endsWith(".jpeg") -> "image/jpeg"
+        name.endsWith(".webp") -> "image/webp"
+        name.endsWith(".ico") -> "image/x-icon"
+        name.endsWith(".woff2") -> "font/woff2"
+        name.endsWith(".woff") -> "font/woff"
+        else -> "application/octet-stream"
+    }
+
+    private fun serveAsset(name: String): WebResourceResponse? {
+        val clean = name.trimStart('/').replace("..", "")
+        if (clean.isEmpty()) return null
+        val stream = assets.open(clean)
+        val mime = assetMime(clean)
+        val charset = if (mime.startsWith("text/") || mime == "application/javascript" || mime == "application/json") "utf-8" else null
+        return WebResourceResponse(mime, charset, 200, "OK", null, stream)
+    }
+
+    /** پخش آهنگ MediaStore با پشتیبانی کامل Range (سیک روان) از مبدأ یکسان */
+    private fun serveMedia(mediaId: Long, headers: Map<String, String>?): WebResourceResponse? {
+        val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
+        val pfd = contentResolver.openFileDescriptor(uri, "r") ?: return notFound()
+        val total = pfd.statSize
+        var start = 0L
+        var end = total - 1
+        var partial = false
+        val range = headers?.get("Range")
+        if (range != null && range.startsWith("bytes=")) {
+            val m = Regex("bytes=(\\d*)-(\\d*)").find(range)
+            if (m != null) {
+                val s = m.groupValues[1]
+                val e = m.groupValues[2]
+                if (s.isNotEmpty()) {
+                    start = s.toLong()
+                    end = if (e.isNotEmpty()) e.toLong() else total - 1
+                } else if (e.isNotEmpty()) {
+                    // پسوند بازه: آخرین N بایت
+                    start = (total - e.toLong()).coerceAtLeast(0)
+                    end = total - 1
+                }
+                partial = start > 0 || end < total - 1
+            }
+        }
+        if (total <= 0 || start >= total) {
+            try { pfd.close() } catch (_: Exception) {}
+            return WebResourceResponse(
+                "audio/mpeg", null, 416, "Range Not Satisfiable",
+                mapOf("Content-Range" to "bytes */$total"),
+                ByteArrayInputStream(ByteArray(0))
+            )
+        }
+        if (end >= total) end = total - 1
+        val len = end - start + 1
+        val stream = object : FileInputStream(pfd.fileDescriptor) {
+            @Throws(IOException::class)
+            override fun close() {
+                try { pfd.close() } catch (_: Exception) {}
+                super.close()
+            }
+        }
+        if (start > 0) {
+            var skipped = 0L
+            while (skipped < start) {
+                val n = stream.skip(start - skipped)
+                if (n <= 0) break
+                skipped += n
+            }
+        }
+        val h = HashMap<String, String>()
+        h["Accept-Ranges"] = "bytes"
+        h["Content-Length"] = len.toString()
+        var status = 200
+        var msg = "OK"
+        if (partial) {
+            h["Content-Range"] = "bytes $start-$end/$total"
+            status = 206
+            msg = "Partial Content"
+        }
+        return WebResourceResponse(
+            contentResolver.getType(uri) ?: "audio/mpeg",
+            null, status, msg, h, BoundedInputStream(stream, len)
+        )
+    }
+
+    private fun serveAlbumArt(albumId: Long): WebResourceResponse {
+        val uri = Uri.parse(ALBUM_ART_URI).buildUpon().appendPath(albumId.toString()).build()
+        return try {
+            val pfd = contentResolver.openFileDescriptor(uri, "r")
+            if (pfd == null) notFound()
+            else {
+                val stream = object : FileInputStream(pfd.fileDescriptor) {
+                    @Throws(IOException::class)
+                    override fun close() {
+                        try { pfd.close() } catch (_: Exception) {}
+                        super.close()
+                    }
+                }
+                WebResourceResponse(
+                    contentResolver.getType(uri) ?: "image/jpeg",
+                    null, 200, "OK", null, stream
+                )
+            }
+        } catch (e: Exception) {
+            notFound()
+        }
+    }
+
+    private fun notFound(): WebResourceResponse =
+        WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, ByteArrayInputStream(ByteArray(0)))
+
+    /** محدودکردن جریان به طول بازه درخواستی */
+    private class BoundedInputStream(val inner: InputStream, val limit: Long) : FilterInputStream(inner) {
+        private var readSoFar: Long = 0
+        @Throws(IOException::class)
+        override fun read(): Int {
+            if (readSoFar >= limit) return -1
+            val b = super.read()
+            if (b >= 0) readSoFar++
+            return b
+        }
+        @Throws(IOException::class)
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            val remain = (limit - readSoFar).coerceAtMost(len.toLong()).toInt()
+            if (remain <= 0) return -1
+            val n = super.read(b, off, remain)
+            if (n > 0) readSoFar += n
+            return n
+        }
+    }
+
     /* ---------- فوکوس صوتی ---------- */
+    /** فقط هنگام شروع پخش از JS فراخوانی می‌شود تا فوکوس سایر اپ‌ها در ورود به برنامه دزدیده نشود */
     private fun requestAudioFocus() {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -272,6 +456,12 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun hasAudioPermission(): Boolean = this@MainActivity.hasAudioPermission()
 
+        /** درخواست فوکوس صوتی هنگام شروع پخش (از JS) */
+        @JavascriptInterface
+        fun requestAudioFocus() {
+            runOnUiThread { this@MainActivity.requestAudioFocus() }
+        }
+
         @JavascriptInterface
         fun requestAudioPermission() {
             runOnUiThread {
@@ -312,7 +502,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread { finish() }
         }
 
-        /** فهرست آهنگ‌های گوشی به‌صورت JSON — فقط پس از اعطای مجوز */
+        /** فهرست کامل آهنگ‌های گوشی به‌صورت JSON — فقط پس از اعطای مجوز */
         @JavascriptInterface
         fun getAudioLibrary(): String {
             if (!hasAudioPermission()) return "[]"
@@ -324,7 +514,8 @@ class MainActivity : ComponentActivity() {
                     MediaStore.Audio.Media.ARTIST,
                     MediaStore.Audio.Media.ALBUM,
                     MediaStore.Audio.Media.ALBUM_ID,
-                    MediaStore.Audio.Media.DURATION
+                    MediaStore.Audio.Media.DURATION,
+                    MediaStore.Audio.Media.DATA
                 )
                 // فقط قطعات ۳۰ ثانیه به بالا (صداهای سیستم و نوتیفیکیشن حذف شوند)
                 val selection = "${MediaStore.Audio.Media.DURATION} >= ?"
@@ -340,33 +531,49 @@ class MainActivity : ComponentActivity() {
                     val albumIdx = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                     val albumIdIdx = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                     val durIdx = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                    val pathIdx = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
                     var count = 0
                     while (c.moveToNext() && count < 10000) {
                         count++
+                        val mediaId = c.getLong(idIdx)
                         val uri = ContentUris.withAppendedId(
-                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(idIdx)
+                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId
                         )
-                        val albumId = c.getLong(albumIdIdx)
-                        val artUri = if (albumId > 0) {
-                            ContentUris.withAppendedId(
-                                MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, albumId
-                            ).toString()
-                        } else {
-                            ""
-                        }
                         out.put(JSONObject().apply {
+                            put("id", mediaId)
                             put("title", c.getString(titleIdx) ?: "بدون نام")
                             put("artist", c.getString(artistIdx) ?: "")
                             put("album", c.getString(albumIdx) ?: "")
+                            put("albumId", c.getLong(albumIdIdx))
                             put("duration", c.getLong(durIdx) / 1000.0)
+                            put("path", c.getString(pathIdx) ?: "")
+                            // سازگاری با نسخه‌های قبل — صفحه از /media/<id> استفاده می‌کند
                             put("uri", uri.toString())
-                            put("artUri", artUri)
                         })
                     }
                 }
                 out.toString()
             } catch (e: Exception) {
                 "[]"
+            }
+        }
+
+        /** خواندن فایل LRC هم‌نام آهنگ (متن ترانه آفلاین) */
+        @JavascriptInterface
+        fun getLrc(path: String): String {
+            if (path.isBlank()) return "{}"
+            return try {
+                val base = path.substringBeforeLast('.')
+                val f1 = File("$base.lrc")
+                val f2 = File("$path.lrc")
+                val target = when {
+                    f1.exists() && f1.length() < 2_000_000 -> f1
+                    f2.exists() && f2.length() < 2_000_000 -> f2
+                    else -> return "{}"
+                }
+                JSONObject().put("text", target.readText(Charsets.UTF_8)).toString()
+            } catch (e: Exception) {
+                "{}"
             }
         }
     }

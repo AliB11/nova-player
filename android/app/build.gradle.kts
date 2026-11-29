@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.nova.equalizer"
     compileSdk = 35
+    buildToolsVersion = "35.0.1"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -20,8 +21,8 @@ android {
         applicationId = "com.nova.equalizer"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
     }
 
     // امضای release فقط اگر کلید محلی + متغیرهای محیطی موجود باشد؛

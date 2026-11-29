@@ -286,6 +286,19 @@ body.ecstasy #restoreBtn{display:flex;}
 #btnBackView{display:none;}
 #btnBackView.show{display:flex;}
 .pitem{content-visibility:auto;contain-intrinsic-size:auto 56px;}
+/* سرگروه آلبوم/خواننده */
+.grp{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;margin:2px 8px;cursor:pointer;
+  border-radius:18px 13px 20px 13px;background:rgba(255,255,255,.05);
+  border:1px solid var(--glass-brd);transition:all .25s;
+}
+.grp:hover,.grp:active{background:rgba(255,255,255,.10);box-shadow:0 0 12px var(--glow1);}
+.grp-art{width:44px;height:44px;border-radius:12px 9px 13px 9px;object-fit:cover;flex-shrink:0;
+  border:1px solid var(--glass-brd);background:linear-gradient(135deg,var(--a1),var(--a2));}
+.grp-art.ph{display:flex;align-items:center;justify-content:center;font-size:1.1rem;}
+.grp-nm{flex:1;min-width:0;font-size:.9rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.grp-nm small{display:block;font-size:.7rem;color:var(--txt-dim);font-weight:400;}
+.grp-go{color:var(--a1);font-size:1.2rem;font-weight:700;}
 .pitem .art{width:40px;height:40px;border-radius:12px 9px 13px 9px;object-fit:cover;flex-shrink:0;
   border:1px solid var(--glass-brd);background:linear-gradient(135deg,var(--a1),var(--a2));}
 .pitem .art.ph{display:flex;align-items:center;justify-content:center;font-size:1rem;color:#fff;}
@@ -480,6 +493,8 @@ button:focus-visible, input:focus-visible, select:focus-visible{outline:2px soli
         <option value="plays">پرتکرارترین</option>
         <option value="recent">اخیراً پخش‌شده</option>
       </select>
+      <button class="obtn" id="btnAlbums" title="نمای آلبوم‌ها">💾 آلبوم‌ها</button>
+      <button class="obtn" id="btnArtists" title="نمای خواننده‌ها">🎤 خواننده‌ها</button>
       <button class="obtn" id="btnFavFilter">♥ علاقه‌مندی‌ها</button>
       <button class="obtn" id="btnNewPlaylist">＋ پلی‌لیست جدید</button>
     </div>
@@ -998,8 +1013,16 @@ const SYNTH = {
   },
   tick(){
     if(!this.playing || !this.cur || !AE.ctx) return;
-    const endCtx = this.startT + (this.dur() - this.pausedAt);
-    const ahead = Math.min(AE.ctx.currentTime + (document.hidden ? 1.25 : .14), endCtx);
+    const d = this.dur();
+    // وقتی صفحه خاموش است rAF متوقف می‌شود — پایان قطعه را همین‌جا تشخیص بده
+    if(this.pos() >= d - .05){
+      this.playing = false; this.killNodes(); this.pausedAt = d;
+      PLAYER.onEnd();
+      return;
+    }
+    // در پس‌زمینه فاصله زمان‌بندی setInterval به ۱ ثانیه یا بیشتر کش می‌آید
+    const endCtx = this.startT + (d - this.pausedAt);
+    const ahead = Math.min(AE.ctx.currentTime + (document.hidden ? 2.5 : .14), endCtx);
     let guard = 0;
     while(this.nextTime < ahead && guard++ < 200){
       const i = this.nextStep % this.cur.steps;
@@ -1100,27 +1123,35 @@ function padChord(t, notes, dur){
 /* ================================================================
    پخش فایل‌های صوتی
    ================================================================ */
+let _errStreak = 0; // شمارش خطاهای پیوسته برای جلوگیری از حلقه بی‌پایان رد شدن
 const MEDIA = {
   audio:null, url:null, item:null,
   init(){
     if(this.audio) return;
     this.audio = $('audioEl');
     this.audio.addEventListener('loadedmetadata', () => {
-      const it = PLAYER.items[PLAYER.cur];
+      // هویت قطعه از هنگام load ذخیره شده — رویدادهای دیرهنگام قطعه قبلی مدت‌زمان قطعه فعلی را خراب نمی‌کنند
+      const it = this.item;
       if(it && (it.type === 'file' || it.type === 'device') && isFinite(this.audio.duration)){
-        it.dur = this.audio.duration / effectiveRate();
-        renderPlaylist();
+        const nd = this.audio.duration / effectiveRate();
+        if(nd > 0){ it.dur = nd; renderPlaylist(); }
       }
     });
     this.audio.addEventListener('ended', () => { if(PLAYER.playing) PLAYER.onEnd(); });
     this.audio.addEventListener('error', () => {
       if(!this.audio.src) return;
-      toast('خطا در پخش فایل صوتی — رد شدن به قطعه بعدی');
-      setTimeout(() => { if(PLAYER.playing) PLAYER.next(true); }, 400);
+      _errStreak++;
+      if(_errStreak >= 4){
+        toast('چند قطعه پیوسته قابل پخش نبودند — پخش متوقف شد');
+        PLAYER.pause(true); _errStreak = 0;
+        return;
+      }
+      toast('خطا در پخش قطعه — رد شدن به بعدی');
+      setTimeout(() => { if(PLAYER.playing) PLAYER.next(true); }, 300);
     });
     this.audio.addEventListener('waiting', () => $('orb').classList.add('buffering'));
     this.audio.addEventListener('stalled', () => $('orb').classList.add('buffering'));
-    this.audio.addEventListener('playing', () => $('orb').classList.remove('buffering'));
+    this.audio.addEventListener('playing', () => { $('orb').classList.remove('buffering'); _errStreak = 0; });
     this.audio.addEventListener('canplay', () => $('orb').classList.remove('buffering'));
   },
   load(item){
@@ -1195,6 +1226,7 @@ const PLAYER = {
     const it = this.item();
     if(!it) return;
     AE.init(); AE.resume(); AE.fadeReset();
+    bridgeCall('requestAudioFocus'); // فوکوس صوتی فقط هنگام پخش (نه ورود به اپ)
     this._ending = 0; this._xfArmed = false;
     if(it.type === 'synth'){
       if(MEDIA.audio) MEDIA.audio.pause();
@@ -1223,6 +1255,7 @@ const PLAYER = {
     AE.init(); AE.resume();
     if(this.playing){ this.pause(); return; }
     this._pauseToken++;
+    bridgeCall('requestAudioFocus');
     const it = this.item();
     if(!it) return;
     if(it.type === 'synth'){
@@ -1319,10 +1352,14 @@ const PLAYER = {
     const curKey = this.item() ? itemKey(this.item()) : '';
     this.items = this.items.filter(it => it.type !== 'device');
     for(const t of arr){
-      if(!t || !t.uri) continue;
+      if(!t || !t.id) continue;
+      // پخش از مبدأ یکسان اپ (نه content://) تا WebAudio ساکت نشود
       this.items.push({
         type:'device', name:t.title || 'بدون نام', artist:t.artist || '', album:t.album || '',
-        uri:t.uri, art:t.artUri || null, dur:Number(t.duration) || 0
+        uri: MEDIA_BASE + '/media/' + t.id, mediaId: t.id,
+        albumId: Number(t.albumId) || 0, path: t.path || '',
+        art: t.albumId ? MEDIA_BASE + '/art/' + t.albumId : null,
+        dur: Number(t.duration) || 0
       });
     }
     const idx = this.items.findIndex(it => itemKey(it) === curKey);
@@ -1355,7 +1392,10 @@ const PLAYER = {
   }
 };
 
-/* ---------- پل اندروید (v1.2) ---------- */
+/* ---------- پل اندروید (v1.3) ---------- */
+// آهنگ‌های گوشی از همین مبدأ HTTPS سرو می‌شوند تا WebAudio قانون CORS را نقض نکند
+// و تحلیل‌گر فرکانس روی قطعات گوشی هم کار کند (سیک با پشتیبانی Range)
+const MEDIA_BASE = 'https://appassets.androidplatform.net';
 function hasBridge(name){ return typeof AndroidBridge !== 'undefined' && typeof AndroidBridge[name] === 'function'; }
 function bridgeCall(name){
   if(!hasBridge(name)) return undefined;
@@ -1437,7 +1477,7 @@ async function updateWakeLock(){
   } catch(e) {}
 }
 document.addEventListener('visibilitychange', () => {
-  if(!document.hidden){ _wakeLock = null; updateWakeLock(); }
+  if(!document.hidden){ _wakeLock = null; updateWakeLock(); SYNTH.tick(); }
   saveSession();
 });
 window.addEventListener('pagehide', saveSession);
@@ -1484,8 +1524,8 @@ function saveSession(){
 }
 setInterval(saveSession, 5000);
 
-/* ---------- رندر لیست پخش (جستجو / مرتب‌سازی / نما) ---------- */
-let VIEW = { mode:'all', playlistId:null, favOnly:false, query:'' };
+/* ---------- رندر لیست پخش (جستجو / مرتب‌سازی / نما / گروه‌بندی) ---------- */
+let VIEW = { mode:'all', playlistId:null, favOnly:false, query:'', drill:null };
 function visibleItems(){
   let list = PLAYER.items.map((it, i) => ({ it, i }));
   if(VIEW.mode === 'playlist'){
@@ -1500,6 +1540,13 @@ function visibleItems(){
     const q = VIEW.query.trim().toLowerCase();
     list = list.filter(x => (x.it.name + ' ' + (x.it.artist||'') + ' ' + (x.it.album||'')).toLowerCase().includes(q));
   }
+  // ورود به یک گروه مشخص (آلبوم/خواننده) از نمای گروهی
+  if(VIEW.drill){
+    list = list.filter(x => {
+      const v = VIEW.drill.type === 'album' ? (x.it.album || 'بدون آلبوم') : (x.it.artist || 'بدون خواننده');
+      return v === VIEW.drill.value;
+    });
+  }
   const sort = STORE.sort || 'added';
   if(sort !== 'added'){
     list = list.slice().sort((a, b) => {
@@ -1513,12 +1560,19 @@ function visibleItems(){
   }
   return list;
 }
+function groupLabel(it){
+  if(VIEW.mode === 'albums') return it.album || 'بدون آلبوم';
+  if(VIEW.mode === 'artists') return it.artist || 'بدون خواننده';
+  return '';
+}
 function renderPlaylist(){
   const box = $('plist');
   const scroll = box.scrollTop;
   box.innerHTML = '';
   const frag = document.createDocumentFragment();
+  const grouped = (VIEW.mode === 'albums' || VIEW.mode === 'artists') && !VIEW.drill;
   const list = visibleItems();
+
   if(!list.length){
     const e = document.createElement('div');
     e.className = 'lyr-empty';
@@ -1526,35 +1580,75 @@ function renderPlaylist(){
       : VIEW.query || VIEW.favOnly ? 'آهنگی مطابق جستجو پیدا نشد.' : 'لیست خالی است.';
     frag.appendChild(e);
   }
-  list.forEach(({ it, i }, n) => {
-    const d = document.createElement('div');
-    const isCur = i === PLAYER.cur;
-    d.className = 'pitem' + (isCur ? ' active' : '') + (isCur && PLAYER.playing ? ' playing' : '');
-    const fav = STORE.favorites.includes(itemKey(it));
-    const art = it.art || (it.type === 'synth' ? synthArt(it.def.id) : null);
-    const artHtml = art
-      ? '<img class="art" src="' + esc(art) + '" alt="" loading="lazy">'
-      : '<div class="art ph">🎵</div>';
-    d.innerHTML =
-      artHtml +
-      '<div class="num">' + (isCur && PLAYER.playing ? '<span class="eqbars"><i></i><i></i><i></i></span>' : fa(n+1)) + '</div>' +
-      '<div class="nm">' + esc(it.name) + '<small>' + esc(itemSub(it)) + '</small></div>' +
-      (fav ? '<span class="fav" title="علاقه‌مندی">♥</span>' : '') +
-      '<div class="dur">' + (it.dur ? fmt(it.dur) : '—') + '</div>' +
-      '<button class="menuBtn" title="گزینه‌ها" aria-label="گزینه‌های آهنگ">⋮</button>';
-    d.addEventListener('click', e => {
-      if(e.target.closest('.menuBtn')){ openItemMenu(i, e.target); return; }
-      PLAYER.play(i);
+
+  if(grouped){
+    // گروه‌بندی بر اساس آلبوم/خواننده (فقط قطعات واقعی — سینتی‌سایزر حذف)
+    const real = list.filter(x => x.it.type !== 'synth');
+    const groups = new Map();
+    for(const x of real){
+      const g = groupLabel(x.it);
+      if(!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(x);
+    }
+    const names = Array.from(groups.keys()).sort((a, b) => a.localeCompare(b, 'fa'));
+    for(const g of names){
+      const items = groups.get(g);
+      const gh = document.createElement('div');
+      gh.className = 'grp';
+      const first = items[0].it;
+      const gArt = first.art ? '<img class="grp-art" src="' + esc(first.art) + '" alt="" loading="lazy">' : '<span class="grp-art ph">🎵</span>';
+      gh.innerHTML = gArt + '<div class="grp-nm">' + esc(g) + '<small>' + fa(items.length) + ' آهنگ</small></div><span class="grp-go">‹</span>';
+      gh.addEventListener('click', () => {
+        VIEW.drill = { type: VIEW.mode === 'albums' ? 'album' : 'artist', value: g };
+        renderPlaylist();
+      });
+      frag.appendChild(gh);
+    }
+    if(!real.length){
+      const e = document.createElement('div');
+      e.className = 'lyr-empty';
+      e.textContent = 'هنوز آهنگی از گوشی اضافه نشده است.';
+      frag.appendChild(e);
+    }
+  } else {
+    list.forEach(({ it, i }, n) => {
+      const d = document.createElement('div');
+      const isCur = i === PLAYER.cur;
+      d.className = 'pitem' + (isCur ? ' active' : '') + (isCur && PLAYER.playing ? ' playing' : '');
+      const fav = STORE.favorites.includes(itemKey(it));
+      const art = it.art || (it.type === 'synth' ? synthArt(it.def.id) : null);
+      const artHtml = art
+        ? '<img class="art" src="' + esc(art) + '" alt="" loading="lazy" onerror="this.classList.add(\'ph\')">'
+        : '<div class="art ph">🎵</div>';
+      d.innerHTML =
+        artHtml +
+        '<div class="num">' + (isCur && PLAYER.playing ? '<span class="eqbars"><i></i><i></i><i></i></span>' : fa(n+1)) + '</div>' +
+        '<div class="nm">' + esc(it.name) + '<small>' + esc(itemSub(it)) + '</small></div>' +
+        (fav ? '<span class="fav" title="علاقه‌مندی">♥</span>' : '') +
+        '<div class="dur">' + (it.dur ? fmt(it.dur) : '—') + '</div>' +
+        '<button class="menuBtn" title="گزینه‌ها" aria-label="گزینه‌های آهنگ">⋮</button>';
+      d.addEventListener('click', e => {
+        if(e.target.closest('.menuBtn')){ openItemMenu(i, e.target); return; }
+        PLAYER.play(i);
+      });
+      frag.appendChild(d);
     });
-    frag.appendChild(d);
-  });
+  }
   box.appendChild(frag);
   box.scrollTop = scroll;
-  // عنوان نما
+  // عنوان نما + دکمه بازگشت
   const p = VIEW.mode === 'playlist' ? STORE.playlists.find(x => x.id === VIEW.playlistId) : null;
-  $('viewName').textContent = p ? p.name : (VIEW.favOnly ? 'علاقه‌مندی‌ها' : 'همه آهنگ‌ها');
-  $('btnBackView').classList.toggle('show', !!p);
+  let name = 'همه آهنگ‌ها', back = !!p;
+  if(p){ name = p.name; }
+  else if(VIEW.drill){ name = VIEW.drill.value; back = true; }
+  else if(VIEW.mode === 'albums'){ name = 'آلبوم‌ها'; }
+  else if(VIEW.mode === 'artists'){ name = 'خواننده‌ها'; }
+  else if(VIEW.favOnly){ name = 'علاقه‌مندی‌ها'; }
+  $('viewName').textContent = name;
+  $('btnBackView').classList.toggle('show', back);
   $('btnFavFilter').classList.toggle('on', VIEW.favOnly);
+  $('btnAlbums').classList.toggle('on', VIEW.mode === 'albums');
+  $('btnArtists').classList.toggle('on', VIEW.mode === 'artists');
 }
 
 /* ---------- منوی گزینه‌های هر آهنگ ---------- */
@@ -1609,16 +1703,32 @@ function addToPlaylist(plId, i){
   toast('به «' + p.name + '» اضافه شد');
 }
 function openPlaylist(plId){
-  VIEW.mode = 'playlist'; VIEW.playlistId = plId; VIEW.favOnly = false;
+  VIEW.mode = 'playlist'; VIEW.playlistId = plId; VIEW.favOnly = false; VIEW.drill = null;
   renderPlaylist();
 }
 function closePlaylistView(){
-  VIEW.mode = 'all'; VIEW.playlistId = null;
+  VIEW.mode = 'all'; VIEW.playlistId = null; VIEW.drill = null;
   renderPlaylist();
 }
+// نمای گروهی آلبوم/خواننده
+function setGroupView(mode){
+  if(VIEW.mode === mode && !VIEW.drill){ VIEW.mode = 'all'; VIEW.drill = null; }
+  else { VIEW.mode = mode; VIEW.drill = null; }
+  VIEW.favOnly = false; VIEW.playlistId = null;
+  renderPlaylist();
+}
+$('btnAlbums').addEventListener('click', () => setGroupView('albums'));
+$('btnArtists').addEventListener('click', () => setGroupView('artists'));
+$('btnBackView').addEventListener('click', () => {
+  if(VIEW.drill){ VIEW.drill = null; renderPlaylist(); }
+  else if(VIEW.mode === 'playlist'){ closePlaylistView(); }
+  else if(VIEW.mode !== 'all'){ VIEW.mode = 'all'; renderPlaylist(); }
+  else if($('drawer').classList.contains('open')){ $('drawer').classList.remove('open'); }
+});
 
 /* ---------- کتابخانه آهنگ‌های گوشی (پل اندروید) ---------- */
-function loadDeviceLibrary(){
+let _deviceLibCount = 0;
+function loadDeviceLibrary(silent){
   if(!hasDeviceBridge()){ toast('این قابلیت فقط در اپ اندروید فعال است'); return; }
   try {
     if(!AndroidBridge.hasAudioPermission()){
@@ -1627,15 +1737,18 @@ function loadDeviceLibrary(){
     }
     let arr = [];
     try { arr = JSON.parse(AndroidBridge.getAudioLibrary()); } catch(e) {}
-    arr = arr.filter(t => t && t.uri);
+    arr = arr.filter(t => t && t.id);
     PLAYER.addDeviceItems(arr);
-    if(arr.length) toast(fa(arr.length) + ' آهنگ از گوشی اضافه شد');
-    else toast('آهنگی در گوشی پیدا نشد');
-  } catch(e) { toast('خطا در خواندن کتابخانه گوشی'); }
+    _deviceLibCount = arr.length;
+    if(!silent){
+      if(arr.length) toast(fa(arr.length) + ' آهنگ از گوشی اضافه شد');
+      else toast('آهنگی در گوشی پیدا نشد');
+    }
+  } catch(e) { if(!silent) toast('خطا در خواندن کتابخانه گوشی'); }
 }
 window.__devicePermResult = ok => {
-  if(ok) loadDeviceLibrary();
-  else toast('دسترسی به آهنگ‌های گوشی داده نشد');
+  if(ok) loadDeviceLibrary(true);
+  else toast('دسترسی به آهنگ‌های گوشی داده نشد — از دکمه «آهنگ‌های گوشی» می‌توانید دوباره تلاش کنید');
 };
 // باز کردن فایل صوتی از اپ دیگر (اندروید: Intent) یا از Electron
 window.__openAudioUri = (uri, name) => {
@@ -1745,6 +1858,22 @@ async function fetchLyrics(){
   $('btnFetchLyrics').textContent = 'در حال دریافت…';
   const body = $('lyricsBody');
   body.innerHTML = '<div class="lyr-empty">در حال جستجوی متن ترانه…</div>';
+  // ۱) اول: فایل LRC کنار آهنگ روی گوشی (کاملاً آفلاین)
+  if(it.type === 'device' && it.path && hasBridge('getLrc')){
+    try {
+      const j = JSON.parse(AndroidBridge.getLrc(it.path) || '{}');
+      if(j.text){
+        const lines = parseLRC(j.text);
+        if(lines.length){
+          LYRICS.lines = lines; LYRICS.key = itemKey(it);
+          $('lyricsSrc').textContent = 'منبع: فایل LRC کنار آهنگ';
+          renderLyrics();
+          return;
+        }
+      }
+    } catch(e) {}
+  }
+  // ۲) بعد: LRCLIB (آنلاین)
   try {
     const artist = encodeURIComponent(it.artist || '');
     const track = encodeURIComponent(it.name || '');
@@ -2310,10 +2439,14 @@ $('btnMute').addEventListener('click', () => {
 applyVolume();
 
 /* جستجو / مرتب‌سازی / علاقه‌مندی / پلی‌لیست */
-$('searchInput').addEventListener('input', e => { VIEW.query = e.target.value; renderPlaylist(); });
+let _searchT = 0;
+$('searchInput').addEventListener('input', e => {
+  const v = e.target.value;
+  clearTimeout(_searchT);
+  _searchT = setTimeout(() => { VIEW.query = v; renderPlaylist(); }, 160); // دیبانس برای لیست‌های بزرگ
+});
 $('sortSel').addEventListener('change', e => { STORE.sort = e.target.value; saveStore(); renderPlaylist(); });
 $('btnFavFilter').addEventListener('click', () => { VIEW.favOnly = !VIEW.favOnly; renderPlaylist(); });
-$('btnBackView').addEventListener('click', closePlaylistView);
 $('btnNewPlaylist').addEventListener('click', () => {
   const name = prompt('نام پلی‌لیست جدید:');
   if(!name || !name.trim()) return;
@@ -2477,11 +2610,18 @@ $('hzCustom').addEventListener('change', e => {
   if(v >= 400 && v <= 560) setTuning(v);
   else { updateSettingsUI(); toast('مقدار بین ۴۰۰ تا ۵۶۰ هرتز باشد'); }
 });
-// کتابخانه گوشی — فقط در اپ اندروید
+// کتابخانه گوشی — بارگذاری خودکار همه آهنگ‌ها هنگام ورود به پلیر (مانند پلیر شیاومی)
 if(hasDeviceBridge()){
   const lb = $('btnLibrary');
   lb.style.display = '';
-  lb.addEventListener('click', loadDeviceLibrary);
+  lb.addEventListener('click', () => loadDeviceLibrary(false));
+  if(hasBridge('hasAudioPermission') && AndroidBridge.hasAudioPermission()){
+    // مجوز قبلاً داده شده: بی‌صدا و بلافاصله اسکن کن
+    loadDeviceLibrary(true);
+  } else if(hasBridge('requestAudioPermission')){
+    // اولین اجرا: دیالوگ مجوز بلافاصله نمایش داده می‌شود
+    setTimeout(() => AndroidBridge.requestAudioPermission(), 500);
+  }
 }
 // اعمال تنظیمات ذخیره‌شده (مثلاً کوک ۴۳۲) روی پخش‌پخش‌کن فعلی
 TUNE.ratio = SETTINGS.hz / 440;
