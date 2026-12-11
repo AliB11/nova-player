@@ -4,7 +4,7 @@
    Built into index.html by build-app.mjs. Edit src/js, not the generated file.
    ============================================================================ */
 
-const APP_VER = '2.0.0';
+const APP_VER = '2.1.0';
 const STORE_KEY = 'nova-v3';
 const LEGACY_KEY = 'nova-v2';
 const DEVICE_KEY = 'nova-deviceLib-v1';
@@ -425,7 +425,7 @@ function deviceItemFrom(t) {
   return {
     type: 'device', key: 'device:' + uri, uri, mediaId: t.id,
     name: t.title || 'بدون نام', artist: t.artist || '', album: t.album || '',
-    albumId: Number(t.albumId) || 0, path, folder: dirname(path) || 'حافظه گوشی',
+    albumId: Number(t.albumId) || 0, path, folder: t.folder || dirname(path) || 'حافظه گوشی',
     art: Number(t.albumId) ? MEDIA_BASE + '/art/' + t.albumId : null,
     rawDur: Number(t.duration) || 0, dur: Number(t.duration) || 0
   };
@@ -447,7 +447,7 @@ function addDeviceItems(arr) {
       it.album = t.album || '';
       it.albumId = Number(t.albumId) || 0;
       it.path = t.path || '';
-      it.folder = dirname(t.path || '') || 'حافظه گوشی';
+      it.folder = t.folder || dirname(t.path || '') || 'حافظه گوشی';
       it.art = Number(t.albumId) ? MEDIA_BASE + '/art/' + t.albumId : null;
       it.rawDur = Number(t.duration) || it.rawDur || 0;
       it.dur = it.rawDur;
@@ -457,9 +457,10 @@ function addDeviceItems(arr) {
   for (const it of existing.values()) if (!next.includes(it)) removeFromMap(it.key);
   for (const it of next) addItem(it);
   try {
-    localStorage.setItem(DEVICE_KEY, JSON.stringify((Array.isArray(arr) ? arr : []).slice(0, 3000).map(t => ({
+    localStorage.setItem(DEVICE_KEY, JSON.stringify((Array.isArray(arr) ? arr : []).slice(0, 8000).map(t => ({
       id: t.id, title: t.title || '', artist: t.artist || '', album: t.album || '',
-      albumId: Number(t.albumId) || 0, duration: Number(t.duration) || 0, path: t.path || ''
+      albumId: Number(t.albumId) || 0, duration: Number(t.duration) || 0,
+      path: t.path || '', folder: t.folder || ''
     }))));
   } catch (e) {}
   saveStore();
@@ -474,16 +475,24 @@ function loadDeviceCache() {
 }
 
 function scanDeviceLibrary(silent) {
-  if (!hasBridge('getAudioLibrary')) { if (!silent) toast('کتابخانه گوشی فقط در اپ اندروید است'); return; }
+  if (!hasBridge('requestLibraryRefresh') && !hasBridge('getAudioLibrary')) {
+    if (!silent) toast('کتابخانهٔ گوشی فقط در اپ اندروید است');
+    return;
+  }
   try {
     if (hasBridge('hasAudioPermission') && !AndroidBridge.hasAudioPermission()) {
       AndroidBridge.requestAudioPermission();
       return;
     }
+    if (hasBridge('requestLibraryRefresh')) {
+      if (!silent) toast('در حال خواندن کتابخانهٔ گوشی…');
+      AndroidBridge.requestLibraryRefresh();
+      return;
+    }
     const arr = JSON.parse(AndroidBridge.getAudioLibrary() || '[]');
     addDeviceItems(arr);
     if (!silent) toast(arr.length ? fa(arr.length) + ' آهنگ از گوشی خوانده شد' : 'آهنگی در گوشی پیدا نشد');
-  } catch (e) { if (!silent) toast('خواندن کتابخانه گوشی ممکن نشد'); }
+  } catch (e) { if (!silent) toast('خواندن کتابخانهٔ گوشی ممکن نشد'); }
 }
 
 /* ----------------------------------------------------------------- utils --- */
@@ -501,7 +510,7 @@ function artOf(it) {
 function artHTML(it, cls, alt) {
   const a = artOf(it);
   return a
-    ? `<img class="${cls || ''}" src="${esc(a)}" alt="${esc(alt || '')}" loading="lazy">`
+    ? `<img class="${cls || ''}" src="${esc(a)}" alt="${esc(alt || '')}" loading="lazy" data-art-fallback="disc">`
     : `<span class="${cls || ''} art-fallback" aria-hidden="true">${icon('disc')}</span>`;
 }
 function albumKeyOf(it) { return encodeURIComponent((it.album || 'بدون آلبوم') + '|' + (it.artist || 'بدون خواننده')); }
@@ -512,7 +521,7 @@ function artistNameOf(key) { try { return decodeURIComponent(key) || 'بدون �
 function playlistMosaic(pl) {
   const arts = (pl.keys || []).map(k => artOf(MAP.get(k))).filter(Boolean).slice(0, 4);
   if (!arts.length) return `<span class="art-fallback">${icon('playlist')}</span>`;
-  return `<span class="mosaic">${arts.map(a => `<img src="${esc(a)}" alt="">`).join('')}</span>`;
+  return `<span class="mosaic">${arts.map(a => `<img src="${esc(a)}" alt="" data-art-fallback="hide">`).join('')}</span>`;
 }
 function playlistDur(pl) {
   return (pl.keys || []).reduce((sum, k) => sum + itemContentDur(MAP.get(k)), 0);

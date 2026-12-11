@@ -19,7 +19,7 @@ function addFilesBtn(primary) {
   return `<button class="btn ${primary ? 'btn--primary' : 'btn--secondary'}" type="button" data-action="add-files">${icon('plus')}افزودن فایل</button>`;
 }
 function scanBtn() {
-  if (!hasBridge('getAudioLibrary')) return '';
+  if (!hasBridge('getAudioLibrary') && !hasBridge('requestLibraryRefresh')) return '';
   return `<button class="btn btn--secondary" type="button" data-action="scan-device">${icon('scan')}اسکن گوشی</button>`;
 }
 function songsList(items) {
@@ -251,6 +251,12 @@ function pageFiles() {
   const hidden = (STORE.hidden || []).length;
   extendContext(s.all.map(i => i.key), 'کتابخانه');
   const actions = `${addFilesBtn(false)}<button class="btn btn--secondary" type="button" data-action="add-folder">گردآوری پوشه</button>${scanBtn()}`;
+  const devicePerm = hasBridge() && hasBridge('hasAudioPermission') && AndroidBridge.hasAudioPermission();
+  const deviceMeta = !hasBridge() ? 'فقط در اپ اندروید'
+    : UI.deviceState === 'loading' ? 'در حال خواندن کتابخانه…'
+    : UI.deviceState === 'error' ? UI.deviceError
+    : devicePerm ? `${fa(s.device.length)} آهنگ · دسترسی فعال`
+    : 'دسترسی صدا لازم است';
   let html = pageHead('فایل‌ها', 'منابع صدا، فضای ذخیره‌سازی و سلامت کتابخانه', actions);
   html += `<div class="stat-strip" style="margin-block-end:var(--space-6)">
     <div class="stat"><div class="stat__value">${fa(s.all.length)}</div><div class="stat__label">آهنگ در دسترس</div></div>
@@ -261,7 +267,7 @@ function pageFiles() {
   </div>`;
   html += `<section class="section" style="margin-block-start:0"><div class="section-head"><h2>منابع</h2></div><div class="list">
     <div class="row"><span class="row__art">${icon('folder')}</span><span class="row__body"><span class="row__title">فایل‌های این دستگاه</span><span class="row__meta">${fa(s.local.length)} فایل · در حافظه پایدار اپ</span></span><button class="btn btn--secondary" type="button" data-action="add-files">افزودن</button></div>
-    <div class="row"><span class="row__art">${icon('scan')}</span><span class="row__body"><span class="row__title">کتابخانه گوشی</span><span class="row__meta">${hasBridge() ? (hasBridge('hasAudioPermission') && AndroidBridge.hasAudioPermission() ? fa(s.device.length) + ' آهنگ · دسترسی فعال' : 'دسترسی صدا لازم است') : 'فقط در اپ اندروید'}</span></span>${hasBridge() ? `<button class="btn btn--secondary" type="button" data-action="scan-device">اسکن</button>` : ''}</div>
+    <div class="row"><span class="row__art">${icon('scan')}</span><span class="row__body"><span class="row__title">کتابخانه گوشی</span><span class="row__meta">${deviceMeta}</span></span>${hasBridge() ? `<button class="btn btn--secondary" type="button" data-action="scan-device">${UI.deviceState === 'loading' ? 'در حال خواندن' : 'اسکن'}</button>` : ''}</div>
   </div></section>`;
   if (s.missing.length) {
     html += `<section class="section"><div class="section-head"><h2>سلامت کتابخانه</h2><button class="btn btn--secondary" type="button" data-action="repair-missing">بررسی گم‌شده‌ها</button></div><div class="callout callout--warning">${icon('alert')}<span>${fa(s.missing.length)} کلید در پلی‌لیست‌ها به آهنگی اشاره می‌کند که در دسترس نیست. می‌توانی آن‌ها را از پلی‌لیست حذف کنی یا فایل را دوباره اضافه کنی.</span></div></section>`;
@@ -469,13 +475,15 @@ function pageLyrics() {
 function pageVisuals() {
   const it = PLAYER.item();
   const name = it ? it.name : 'بدون قطعه';
-  let html = `<h1 class="visually-hidden">تماشا</h1><div class="inline inline--between" style="margin-block-end:var(--space-4)">
+  const artist = it ? (it.artist || 'کتابخانه') : 'برای شروع، یک آهنگ پخش کن';
+  const live = PLAYER.playing ? 'در حال پخش' : 'آماده';
+  let html = `<h1 class="visually-hidden">تماشا</h1><div class="viz-head">
     <button class="icon-btn" type="button" data-action="back" aria-label="بازگشت">${icon('chevron')}</button>
-    <span class="chip">${esc(name)}</span>
-    <div class="segmented">${[['orbit', 'مدار'], ['spectrum', 'طیف'], ['dust', 'غبار']].map(([v, n]) => `<button class="segmented__item ${UI.vizPreset === v ? 'is-active' : ''}" type="button" data-viz="${v}">${n}</button>`).join('')}</div>
+    <div class="viz-head__meta"><span class="chip">${esc(name)}</span><span class="viz-live ${PLAYER.playing ? 'is-on' : ''}"><span class="viz-live__dot"></span>${live}</span></div>
+    <div class="viz-head__actions"><div class="segmented">${[['orbit', 'مدار'], ['spectrum', 'طیف'], ['dust', 'غبار']].map(([v, n]) => `<button class="segmented__item ${UI.vizPreset === v ? 'is-active' : ''}" type="button" data-viz="${v}">${n}</button>`).join('')}</div><button class="icon-btn" type="button" data-action="viz-full" aria-label="تمام‌صفحه">${icon('expand')}</button></div>
   </div>
-  <div class="visuals-stage"><canvas id="vizCanvas" aria-hidden="true"></canvas></div>
-  <p class="meta muted" style="text-align:center;margin-block-start:var(--space-3)">${it ? 'ویژوالایزر با موسیقی در حال پخش زنده است' : 'برای دیدن ویژوالایزر زنده، یک آهنگ پخش کن'}</p>`;
+  <div class="visuals-stage" id="vizStage"><canvas id="vizCanvas" aria-hidden="true"></canvas><div class="viz-badge"><span class="viz-badge__title">${esc(name)}</span><span class="viz-badge__meta">${esc(artist)}</span></div></div>
+  <p class="meta muted" style="text-align:center;margin-block-start:var(--space-3)">${it ? 'ویژوالایزر با موسیقی در حال پخش زنده است؛ نشانگر را حرکت بده تا عمق تصویر تغییر کند.' : 'برای دیدن ویژوالایزر زنده، یک آهنگ پخش کن.'}</p>`;
   UI.after = () => {
     const c = $('vizCanvas');
     if (c) currentCleanup = startCanvas(c, UI.vizPreset, false);

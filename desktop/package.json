@@ -1,8 +1,8 @@
 {
   "name": "nova-player-desktop",
   "productName": "Nova Player",
-  "version": "2.0.0",
-  "description": "Nova Player - Cosmic 5-layer audio visualizer music player",
+  "version": "2.1.0",
+  "description": "Nova Player - offline music player with observatory visuals",
   "main": "main.js",
   "author": "AliB11",
   "license": "MIT",

@@ -7,7 +7,8 @@ let currentCleanup = null;
 const UI = {
   selection: new Set(), selectMode: false, editPlaylist: false,
   seekDragging: false, seekPreview: 0, contextKeys: [], contextLabel: 'کتابخانه',
-  after: null, vizPreset: 'orbit', m3uMode: false
+  after: null, vizPreset: 'orbit', m3uMode: false,
+  deviceState: 'idle', deviceError: ''
 };
 
 function toast(msg) {
@@ -343,106 +344,874 @@ function setupPlayer() {
 }
 
 /* -------------------------------------------------------------- visualizer --- */
-function vizColors() {
-  const cs = getComputedStyle(document.documentElement);
-  return {
-    accent: cs.getPropertyValue('--color-accent').trim() || '#e8a33d',
-    info: cs.getPropertyValue('--color-info').trim() || '#8fb8ff',
-    success: cs.getPropertyValue('--color-success').trim() || '#5ad39a',
-    text: cs.getPropertyValue('--color-text').trim() || '#f4f6fa'
-  };
+/* -------------------------------------------------------------- visualizer --- */
+const VIZ = {
+  ink: '#05070c', ink2: '#0a0f18', white: '#f4f6fa',
+  accent: '#e8a33d', gold: '#ffd27a', ember: '#ff9d4d',
+  cyan: '#78d9ea', blue: '#7fa8ff', violet: '#a78bfa', green: '#5ad39a'
+};
+const VIZ_TAU = Math.PI * 2;
+function vizA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
+function vizMix(a, b, t) {
+  const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
+  const ch = s => Math.round(((x >> s) & 255) + (((y >> s) & 255) - ((x >> s) & 255)) * t);
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+}
+function vizFreq(data, n, sr, fftSize, out, t, idle) {
+  const binHz = sr / fftSize;
+  const f0 = 30, f1 = Math.min(16000, sr / 2), lr = Math.log(f1 / f0);
+  if (!data) {
+    if (idle) {
+      for (let i = 0; i < n; i++) {
+        const v = 0.045 + 0.035 * (0.5 + 0.5 * Math.sin(t * 1.4 + i * 0.42)) + 0.02 * (0.5 + 0.5 * Math.sin(t * 0.7 - i * 0.18));
+        out[i] += (v - out[i]) * 0.08;
+      }
+    }
+    return;
+  }
+  for (let i = 0; i < n; i++) {
+    const a = Math.round(f0 * Math.exp(lr * i / n) / binHz);
+    const b = Math.round(f0 * Math.exp(lr * (i + 1) / n) / binHz);
+    const lo = Math.max(1, Math.min(a, data.length - 1));
+    const hi = Math.max(lo + 1, Math.min(b, data.length - 1));
+    let s = 0, c = 0;
+    for (let j = lo; j <= hi; j++) { s += data[j]; c++; }
+    const v = c ? Math.pow(s / c / 255, 0.78) : 0;
+    out[i] += (v - out[i]) * 0.3;
+  }
+}
+function vizInitStars(W, H, dens) {
+  const n = Math.min(560, Math.round((W * H) / 3400 * dens));
+  const stars = [];
+  for (let i = 0; i < n; i++) {
+    stars.push({
+      x: Math.random() * W, y: Math.random() * H,
+      r: 0.35 + Math.random() * 1.7,
+      z: 0.25 + Math.random() * 0.75,
+      vx: (Math.random() - 0.5) * 2.2,
+      vy: (Math.random() - 0.5) * 1.2,
+      tw: 0.6 + Math.random() * 2.2,
+      ph: Math.random() * VIZ_TAU,
+      col: Math.random() < 0.1 ? (Math.random() < 0.5 ? VIZ.accent : VIZ.cyan) : VIZ.white
+    });
+  }
+  return stars;
+}
+function vizBackdrop(ctx, W, H, t, b, cx, cy, stars, px, py) {
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = VIZ.ink;
+  ctx.fillRect(0, 0, W, H);
+  let g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.72);
+  g.addColorStop(0, vizA(VIZ.accent, 0.05 + b.bass * 0.075));
+  g.addColorStop(0.45, vizA(VIZ.violet, 0.025 + b.mid * 0.03));
+  g.addColorStop(1, 'rgba(5,7,12,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // هالهٔ بیضی عمودی؛ در موبایل فضای بالا/پایین صحنه را نرم پر می‌کند (بدون لبهٔ مستطیلی)
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(0.62, 1.35);
+  const beamR = Math.max(W, H) * 0.44;
+  const beam = ctx.createRadialGradient(0, 0, 0, 0, 0, beamR);
+  beam.addColorStop(0, vizA(VIZ.accent, 0.035 + b.level * 0.03));
+  beam.addColorStop(0.45, vizA(VIZ.violet, 0.016 + b.mid * 0.02));
+  beam.addColorStop(1, vizA(VIZ.violet, 0));
+  ctx.fillStyle = beam;
+  ctx.beginPath(); ctx.arc(0, 0, beamR, 0, VIZ_TAU); ctx.fill();
+  ctx.restore();
+
+  ctx.globalCompositeOperation = 'lighter';
+  const blobs = [
+    [0.24, 0.32, 0.5, VIZ.violet, 0.085],
+    [0.76, 0.62, 0.54, VIZ.cyan, 0.062],
+    [0.54, 0.14, 0.42, VIZ.accent, 0.075],
+    [0.28, 0.88, 0.46, VIZ.blue, 0.05],
+    [0.8, 0.2, 0.36, VIZ.ember, 0.045]
+  ];
+  for (let i = 0; i < blobs.length; i++) {
+    const [bx, by, br, col, al] = blobs[i];
+    const x = cx + Math.sin(t * 0.13 + i * 1.7) * W * 0.12 + (bx - 0.5) * W * 0.35 + px * 10;
+    const y = cy + Math.cos(t * 0.11 + i * 1.3) * H * 0.1 + (by - 0.5) * H * 0.35 + py * 8;
+    const r = Math.min(W, H) * br * (1 + b.level * 0.16 + Math.sin(t * 0.4 + i) * 0.03);
+    const bg = ctx.createRadialGradient(x, y, 0, x, y, r);
+    bg.addColorStop(0, vizA(col, al + b.level * 0.035));
+    bg.addColorStop(0.55, vizA(col, (al + b.level * 0.035) * 0.35));
+    bg.addColorStop(1, vizA(col, 0));
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  for (const s of stars) {
+    s.x += s.vx * (0.06 + b.level * 0.12);
+    s.y += s.vy * (0.06 + b.level * 0.12);
+    if (s.x < -4) s.x = W + 4; else if (s.x > W + 4) s.x = -4;
+    if (s.y < -4) s.y = H + 4; else if (s.y > H + 4) s.y = -4;
+    const sx = s.x + px * 20 * s.z, sy = s.y + py * 13 * s.z;
+    const tw = 0.55 + 0.45 * Math.sin(t * s.tw + s.ph);
+    ctx.globalAlpha = (0.16 + 0.66 * s.z) * tw;
+    ctx.fillStyle = s.col;
+    if (s.r > 1.55) {
+      const gg = ctx.createRadialGradient(sx, sy, 0, sx, sy, s.r * 6);
+      gg.addColorStop(0, vizA(s.col, 0.28 * tw));
+      gg.addColorStop(1, vizA(s.col, 0));
+      ctx.fillStyle = gg;
+      ctx.beginPath(); ctx.arc(sx, sy, s.r * 6, 0, VIZ_TAU); ctx.fill();
+      ctx.fillStyle = s.col;
+    }
+    ctx.beginPath(); ctx.arc(sx, sy, s.r * (0.7 + 0.3 * tw), 0, VIZ_TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+function vizRibbons(ctx, W, H, t, b) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const cols = [
+    [VIZ.violet, 0.32, 0.045],
+    [VIZ.cyan, 0.52, 0.035],
+    [VIZ.accent, 0.68, 0.03]
+  ];
+  for (let k = 0; k < cols.length; k++) {
+    const [col, base, al] = cols[k];
+    const y0 = H * base + Math.sin(t * 0.22 + k * 1.4) * H * 0.05;
+    const grad = ctx.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, vizA(col, 0));
+    grad.addColorStop(0.28, vizA(col, al + b.level * 0.018));
+    grad.addColorStop(0.7, vizA(k === 1 ? VIZ.blue : VIZ.ember, al * 0.8));
+    grad.addColorStop(1, vizA(col, 0));
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = Math.max(12, H * (0.032 + k * 0.008));
+    ctx.beginPath();
+    for (let x = -20; x <= W + 20; x += 22) {
+      const y = y0 + Math.sin(x / W * 7.5 + t * 0.5 + k * 2) * H * 0.035 + Math.sin(x / W * 2.2 - t * 0.3) * H * 0.025;
+      if (x <= -20) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function vizGrid(ctx, W, H, t, b, cx, cy, R) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.16 + Math.sin(t * 0.07) * 0.02);
+  ctx.scale(1, 0.58);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 11; i++) {
+    const rr = R * (0.38 + i * 0.2) * (1 + b.bass * 0.035 + Math.sin(t * 0.4 + i) * 0.004);
+    ctx.strokeStyle = vizA(i % 3 === 0 ? VIZ.cyan : VIZ.accent, 0.035 + (i % 4 === 0 ? 0.05 : 0));
+    ctx.lineWidth = i % 3 === 0 ? 1.1 : 0.7;
+    ctx.beginPath(); ctx.arc(0, 0, rr, 0, VIZ_TAU); ctx.stroke();
+  }
+  for (let k = 0; k < 28; k++) {
+    const a = k / 28 * VIZ_TAU + t * 0.018;
+    const grad = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, R * 2.4);
+    grad.addColorStop(0, vizA(VIZ.accent, 0.02));
+    grad.addColorStop(0.45, vizA(k % 2 ? VIZ.cyan : VIZ.violet, 0.05 + b.treble * 0.03));
+    grad.addColorStop(1, vizA(VIZ.accent, 0));
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * R * 0.28, Math.sin(a) * R * 0.28);
+    ctx.lineTo(Math.cos(a) * R * 2.5, Math.sin(a) * R * 2.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function vizShocks(ctx, shocks, cx, cy, R, dt) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = shocks.length - 1; i >= 0; i--) {
+    const s = shocks[i];
+    s.r += dt * R * (0.9 + s.sp);
+    s.a -= dt * 0.5;
+    if (s.a <= 0.01) { shocks.splice(i, 1); continue; }
+    ctx.strokeStyle = vizA(s.col, s.a);
+    ctx.lineWidth = Math.max(0.8, 2.6 * s.a);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, s.r, s.r * 0.72, 0, 0, VIZ_TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function vizWaveRing(ctx, cx, cy, r, wave, amp, colA, colB, width, alpha) {
+  if (!wave) return;
+  const n = 150;
+  const grad = ctx.createLinearGradient(cx - r, cy, cx + r, cy);
+  grad.addColorStop(0, colA); grad.addColorStop(0.5, colB); grad.addColorStop(1, colA);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.strokeStyle = pass ? grad : vizA(VIZ.accent, alpha * 0.35);
+    ctx.lineWidth = pass ? width : width * 3.4;
+    ctx.globalAlpha = pass ? alpha : 0.16;
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * VIZ_TAU - Math.PI / 2;
+      const idx = Math.floor((i % n) / n * (wave.length - 1));
+      const v = (wave[idx] - 128) / 128;
+      const rr = r + v * amp;
+      const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function startCanvas(canvas, preset, mini) {
   if (!canvas) return () => {};
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: true });
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let raf = 0, W = 0, H = 0, DPR = 1, t0 = performance.now();
-  const parts = [];
-  const target = () => {
-    const q = STORE.settings.quality || 'med';
-    return q === 'low' ? 50 : q === 'med' ? 120 : 220;
-  };
+  const quality = STORE.settings.quality || 'med';
+  const dens = quality === 'low' ? 0.45 : quality === 'high' ? 1.55 : 1;
+  let raf = 0, W = 1, H = 1, DPR = 1, t0 = performance.now(), last = t0, lastDraw = 0;
+  let px = 0, py = 0, tpx = 0, tpy = 0, beatPrev = 0;
+  let stars = [], dust = [], orbiters = [], shocks = [], sparks = [], shooters = [], ringDust = [], streaks = [];
+  let spec = new Float32Array(128), miniSpec = new Float32Array(32);
+  let bgVignette = null;
+  const palette = VIZ;
+
+  function sizeCounts() {
+    const area = W * H;
+    stars = vizInitStars(W, H, dens);
+    const dustN = Math.min(1500, Math.round(area / 1500 * dens) + 120);
+    dust = [];
+    for (let i = 0; i < dustN; i++) {
+      const r = Math.pow(Math.random(), 0.62);
+      const arm = i % 3;
+      const scatter = (Math.random() - 0.5) * (0.4 + r * 0.6);
+      dust.push({
+        a: arm * (VIZ_TAU / 3) + r * 3.7 + scatter,
+        r: 0.12 + r * 1.6,
+        z: Math.random(),
+        sp: 0.05 + 0.22 / (0.45 + r),
+        ph: Math.random() * VIZ_TAU
+      });
+    }
+    orbiters = [];
+    for (let i = 0; i < 9; i++) {
+      orbiters.push({
+        ring: i % 5,
+        sp: (0.16 + Math.random() * 0.2) * (i % 2 ? -1 : 1),
+        ph: Math.random() * VIZ_TAU,
+        size: 1.4 + Math.random() * 2.1,
+        col: i % 3 === 0 ? VIZ.cyan : i % 5 === 0 ? VIZ.gold : VIZ.accent
+      });
+    }
+    ringDust = [];
+    const ringN = Math.round(260 * dens);
+    for (let i = 0; i < ringN; i++) {
+      ringDust.push({
+        a: Math.random() * VIZ_TAU,
+        r: 0.48 + Math.pow(Math.random(), 0.8) * 1.35,
+        z: Math.random(),
+        sp: 0.02 + Math.random() * 0.045,
+        sz: 0.4 + Math.random() * 1.1,
+        col: Math.random() < 0.55 ? VIZ.cyan : Math.random() < 0.6 ? VIZ.gold : VIZ.violet
+      });
+    }
+    streaks = [];
+    const streakN = quality === 'low' ? 26 : 64;
+    for (let i = 0; i < streakN; i++) {
+      streaks.push({
+        a: Math.random() * VIZ_TAU,
+        r: 0.35 + Math.random() * 1.9,
+        sp: 0.18 + Math.random() * 0.45,
+        z: 0.2 + Math.random() * 0.8,
+        col: Math.random() < 0.65 ? VIZ.cyan : VIZ.gold
+      });
+    }
+  }
+
   function resize() {
     DPR = Math.min(2, devicePixelRatio || 1);
     const r = canvas.getBoundingClientRect();
     W = Math.max(1, r.width); H = Math.max(1, r.height);
     canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    parts.length = 0;
-    const n = mini ? Math.min(40, target() / 3) : target();
-    for (let i = 0; i < n; i++) parts.push({ a: Math.random() * Math.PI * 2, r: Math.random(), sp: 0.2 + Math.random(), z: 0.3 + Math.random() });
+    if (!mini) sizeCounts();
+    shocks = []; sparks = []; shooters = [];
+    const cx = W / 2, cy = H / 2;
+    bgVignette = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.22, cx, cy, Math.max(W, H) * 0.76);
+    bgVignette.addColorStop(0, 'rgba(0,0,0,0)');
+    bgVignette.addColorStop(0.62, 'rgba(0,0,0,0.12)');
+    bgVignette.addColorStop(1, 'rgba(0,0,0,0.62)');
   }
-  function draw(now) {
-    const t = (now - t0) / 1000;
-    const b = AE.bands();
-    const c = vizColors();
-    ctx.clearRect(0, 0, W, H);
-    if (mini) {
-      const n = 28, gap = W / n;
-      for (let i = 0; i < n; i++) {
-        const v = 0.12 + Math.abs(Math.sin(t * 1.7 + i * 0.5)) * 0.15 + b.level * (0.5 + 0.5 * Math.sin(i * 0.7 + t * 2));
-        ctx.globalAlpha = 0.35 + b.level * 0.45;
-        ctx.fillStyle = i % 5 === 0 ? c.text : c.accent;
-        const h = Math.max(2, v * H * 0.9);
-        ctx.fillRect(i * gap + 2, H - h - 4, Math.max(2, gap - 4), h);
+
+  function spawnBeat(cx, cy, R, b) {
+    for (let i = 0; i < 2; i++) shocks.push({ r: R * (0.32 + i * 0.06), a: 0.55 + b.level * 0.35, sp: Math.random() * 0.6, col: i ? VIZ.cyan : VIZ.gold });
+    const n = quality === 'low' ? 7 : 18;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * VIZ_TAU;
+      const sp = R * (0.16 + Math.random() * 0.7);
+      sparks.push({
+        x: cx + Math.cos(a) * R * 0.28, y: cy + Math.sin(a) * R * 0.2,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.72,
+        life: 0.5 + Math.random() * 0.7, max: 1.2,
+        col: Math.random() < 0.6 ? VIZ.gold : VIZ.cyan,
+        sz: 0.8 + Math.random() * 2.1
+      });
+    }
+  }
+
+  function drawSparks(dt) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      s.vx *= 0.986; s.vy *= 0.986;
+      s.life -= dt;
+      if (s.life <= 0) { sparks.splice(i, 1); continue; }
+      const a = Math.min(1, s.life / s.max);
+      ctx.strokeStyle = vizA(s.col, a * 0.8);
+      ctx.lineWidth = s.sz * 0.7;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.035, s.y - s.vy * 0.035); ctx.stroke();
+      ctx.fillStyle = vizA(s.col, a);
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.sz * a, 0, VIZ_TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawOrbit(t, b, wave, cx, cy, R, dt) {
+    vizRibbons(ctx, W, H, t, b);
+    // radial star streaks — depth
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const s of streaks) {
+      s.r += dt * (0.12 + s.sp) * (0.5 + b.level * 1.7);
+      if (s.r > 2.7) { s.r = 0.28 + Math.random() * 0.2; s.a = Math.random() * VIZ_TAU; }
+      const x = cx + Math.cos(s.a) * R * s.r;
+      const y = cy + Math.sin(s.a) * R * s.r * 0.6;
+      const len = R * (0.03 + s.z * 0.09) * (0.5 + b.level);
+      ctx.strokeStyle = vizA(s.col, 0.035 + s.z * 0.13);
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - Math.cos(s.a) * len, y - Math.sin(s.a) * len * 0.6);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // dust disk on the orbital plane
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const p of ringDust) {
+      p.a += dt * p.sp * (0.55 + b.level * 1.5);
+      const rr = R * p.r;
+      const x = cx + Math.cos(p.a) * rr;
+      const y = cy + Math.sin(p.a) * rr * 0.58;
+      const al = (0.05 + p.z * 0.36) * (0.6 + b.level * 0.55);
+      ctx.fillStyle = vizA(p.col, al);
+      ctx.beginPath(); ctx.arc(x, y, p.sz * (1 + b.beat * 0.25), 0, VIZ_TAU); ctx.fill();
+    }
+    ctx.restore();
+
+    // constellation on the outer orbit
+    const orbN = quality === 'low' ? 26 : 46;
+    const pts = [];
+    for (let i = 0; i < orbN; i++) {
+      const a = (i / orbN) * VIZ_TAU + t * 0.045;
+      const rr = R * (1.12 + 0.1 * Math.sin(i * 2.3 + t * 0.2));
+      pts.push({
+        x: cx + Math.cos(a) * rr,
+        y: cy + Math.sin(a) * rr * 0.82,
+        z: 0.35 + 0.65 * Math.abs(Math.sin(i * 1.7 + t * 0.6)),
+        tw: 0.5 + 0.5 * Math.sin(t * 2.1 + i)
+      });
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i + 1; j < pts.length; j++) {
+        const dx = pts[i].x - pts[j].x, dy = pts[i].y - pts[j].y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < R * R * 0.16) {
+          const a = (1 - Math.sqrt(d2) / (R * 0.4)) * (0.08 + b.treble * 0.22);
+          ctx.strokeStyle = vizA(VIZ.cyan, a * 0.7);
+          ctx.lineWidth = 0.7;
+          ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[j].x, pts[j].y); ctx.stroke();
+        }
       }
-      ctx.globalAlpha = 1;
+    }
+    for (const p of pts) {
+      ctx.fillStyle = vizA(VIZ.violet, 0.18 + p.z * 0.5);
+      ctx.beginPath(); ctx.arc(p.x, p.y, 1.2 + p.z * 1.9, 0, VIZ_TAU); ctx.fill();
+    }
+    ctx.restore();
+
+    // outer spectrum corona — a quiet halo of light that reacts to the mix
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalCompositeOperation = 'lighter';
+    const corona = quality === 'low' ? 56 : 96;
+    ctx.strokeStyle = vizA(VIZ.white, 0.06);
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(0, 0, R * 1.32, R * 1.32 * 0.72, 0, 0, VIZ_TAU); ctx.stroke();
+    for (let i = 0; i < corona; i++) {
+      const u = i / corona;
+      const a = u * VIZ_TAU + t * 0.03;
+      const v = Math.max(0.02, spec[i % spec.length]);
+      const rA = R * 1.32;
+      const rB = rA + R * (0.03 + v * 0.34);
+      const col = u < 0.34 ? VIZ.accent : u < 0.67 ? VIZ.cyan : VIZ.violet;
+      ctx.strokeStyle = vizA(col, 0.2 + v * 0.65);
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * rA, Math.sin(a) * rA * 0.72);
+      ctx.lineTo(Math.cos(a) * rB, Math.sin(a) * rB * 0.72);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // central energy shell — slow counter-rotating superformula
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-t * 0.09);
+    ctx.globalCompositeOperation = 'lighter';
+    const shellPts = quality === 'low' ? 90 : 160;
+    const shellR = R * 0.205 * (1 + b.bass * 0.3);
+    ctx.strokeStyle = vizA(VIZ.violet, 0.18 + b.treble * 0.2);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i <= shellPts; i++) {
+      const a = i / shellPts * VIZ_TAU;
+      const wob = 1 + 0.15 * Math.sin(6 * a + t * 0.6) + 0.045 * Math.sin(11 * a - t * 0.4);
+      const rr = shellR * wob;
+      const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.stroke();
+    ctx.restore();
+
+    // central star (behind the rings so they stay readable)
+    const core = R * 0.075 * (1 + b.bass * 0.5 + b.beat * 0.15);
+    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, core * 5.4);
+    halo.addColorStop(0, vizA(VIZ.white, 0.72));
+    halo.addColorStop(0.14, vizA(VIZ.gold, 0.6));
+    halo.addColorStop(0.4, vizA(VIZ.accent, 0.18 + b.bass * 0.16));
+    halo.addColorStop(1, vizA(VIZ.accent, 0));
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(cx, cy, core * 5.4, 0, VIZ_TAU); ctx.fill();
+    ctx.fillStyle = VIZ.white;
+    ctx.beginPath(); ctx.arc(cx, cy, core * 0.5, 0, VIZ_TAU); ctx.fill();
+    ctx.restore();
+
+    // orbital rings
+    ctx.save();
+    ctx.translate(cx, cy);
+    for (let i = 0; i < 6; i++) {
+      const rx = R * (0.38 + i * 0.15);
+      const ry = rx * (0.32 + i * 0.012);
+      const tilt = -0.36 + i * 0.105;
+      ctx.save();
+      ctx.rotate(tilt);
+      ctx.scale(1, ry / rx);
+      // thick translucent band, then the crisp orbit line
+      ctx.strokeStyle = vizA(i % 2 ? VIZ.cyan : VIZ.accent, 0.035 + b.level * 0.02);
+      ctx.lineWidth = 10 + i * 2;
+      ctx.beginPath(); ctx.arc(0, 0, rx, 0, VIZ_TAU); ctx.stroke();
+      ctx.globalAlpha = 0.8;
+      ctx.strokeStyle = vizA(i === 0 ? VIZ.gold : (i % 2 ? VIZ.cyan : VIZ.accent), 0.2 + (i === 0 ? 0.22 : 0.08) + b.bass * 0.06);
+      ctx.lineWidth = 1 + (i === 0 ? b.bass * 1.7 : 0.2);
+      ctx.beginPath(); ctx.arc(0, 0, rx, 0, VIZ_TAU); ctx.stroke();
+      const seg = t * (0.28 + i * 0.04) + i * 1.7;
+      ctx.globalAlpha = 0.75 + b.mid * 0.25;
+      ctx.strokeStyle = i % 2 ? VIZ.cyan : VIZ.gold;
+      ctx.lineWidth = 2 + b.beat * 1.8;
+      ctx.beginPath(); ctx.arc(0, 0, rx, seg, seg + 0.55 + b.treble * 0.45); ctx.stroke();
+      // a second short arc on the opposite side for symmetry
+      ctx.globalAlpha = 0.3;
+      ctx.beginPath(); ctx.arc(0, 0, rx, seg + Math.PI * 0.82, seg + Math.PI * 0.82 + 0.28); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    vizGrid(ctx, W, H, t, b, cx, cy, R);
+
+    // orbiters + trails
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const o of orbiters) {
+      const rx = R * (0.38 + o.ring * 0.15);
+      const ry = rx * (0.32 + o.ring * 0.012);
+      const tilt = -0.36 + o.ring * 0.105;
+      const a = o.ph + t * o.sp * (1 + b.mid * 0.9);
+      for (let k = 7; k >= 0; k--) {
+        const aa = a - k * 0.04;
+        const x0 = Math.cos(aa) * rx, y0 = Math.sin(aa) * ry;
+        const x = cx + x0 * Math.cos(tilt) - y0 * Math.sin(tilt);
+        const y = cy + x0 * Math.sin(tilt) + y0 * Math.cos(tilt);
+        const al = (1 - k / 8) * (0.3 + b.treble * 0.35);
+        ctx.fillStyle = vizA(o.col, al);
+        ctx.beginPath(); ctx.arc(x, y, Math.max(0.5, o.size * (1 - k / 9)), 0, VIZ_TAU); ctx.fill();
+      }
+      const x0 = Math.cos(a) * rx, y0 = Math.sin(a) * ry;
+      const x = cx + x0 * Math.cos(tilt) - y0 * Math.sin(tilt);
+      const y = cy + x0 * Math.sin(tilt) + y0 * Math.cos(tilt);
+      const gg = ctx.createRadialGradient(x, y, 0, x, y, o.size * 9);
+      gg.addColorStop(0, vizA(o.col, 0.62 + b.beat * 0.3));
+      gg.addColorStop(1, vizA(o.col, 0));
+      ctx.fillStyle = gg;
+      ctx.beginPath(); ctx.arc(x, y, o.size * 9, 0, VIZ_TAU); ctx.fill();
+      ctx.fillStyle = VIZ.white;
+      ctx.beginPath(); ctx.arc(x, y, o.size * 0.6, 0, VIZ_TAU); ctx.fill();
+    }
+    ctx.restore();
+
+    // anamorphic lens flare — a thin horizontal streak across the observatory
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const flare = ctx.createLinearGradient(0, 0, W, 0);
+    flare.addColorStop(0, vizA(VIZ.accent, 0));
+    flare.addColorStop(0.4, vizA(VIZ.accent, 0.05));
+    flare.addColorStop(0.5, vizA(VIZ.white, 0.15 + b.beat * 0.1));
+    flare.addColorStop(0.6, vizA(VIZ.cyan, 0.05));
+    flare.addColorStop(1, vizA(VIZ.cyan, 0));
+    ctx.fillStyle = flare;
+    ctx.fillRect(0, cy - 1, W, 2);
+    ctx.globalAlpha = 0.16;
+    ctx.fillRect(0, cy - 12, W, 24);
+    ctx.restore();
+
+    // waveform ring with a quiet reference circle
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = vizA(VIZ.gold, 0.23);
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.31, 0, VIZ_TAU); ctx.stroke();
+    ctx.restore();
+    vizWaveRing(ctx, cx, cy, R * 0.31 * (1 + b.bass * 0.05), wave, R * 0.032, vizA(VIZ.gold, 0.85), VIZ.cyan, 1.7 + b.beat * 2.2, 0.85);
+    vizShocks(ctx, shocks, cx, cy, R, dt);
+  }
+
+  function drawSpectrum(t, b, wave, cx, cy, R, dt) {
+    vizRibbons(ctx, W, H, t, b);
+    const bars = quality === 'low' ? 64 : quality === 'high' ? 144 : 108;
+    const rot = t * 0.075;
+    const r0 = R * 0.5;
+    const cols = [VIZ.accent, VIZ.gold, VIZ.violet, VIZ.cyan, VIZ.blue, VIZ.accent];
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalCompositeOperation = 'lighter';
+    // inner ring and ticks
+    ctx.strokeStyle = vizA(VIZ.white, 0.09);
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.42, 0, VIZ_TAU); ctx.stroke();
+    for (let i = 0; i < 72; i++) {
+      const a = i / 72 * VIZ_TAU + rot * 0.5;
+      const r1 = R * 0.43, r2 = R * (i % 6 === 0 ? 0.47 : 0.45);
+      ctx.strokeStyle = vizA(VIZ.white, i % 6 === 0 ? 0.2 : 0.08);
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); ctx.stroke();
+    }
+    for (let i = 0; i < bars; i++) {
+      const u = i / bars;
+      const a = u * VIZ_TAU + rot - Math.PI / 2;
+      const v = Math.max(0.02, spec[i % spec.length]);
+      const len = R * (0.1 + v * 0.95);
+      const rA = r0 + Math.max(1, b.bass * 2);
+      const rB = rA + len;
+      const ci = Math.floor(u * cols.length) % cols.length;
+      const c1 = cols[ci], c2 = cols[(ci + 1) % cols.length];
+      const col = vizMix(c1, c2, (u * cols.length) % 1);
+      const lw = Math.max(1.4, (VIZ_TAU * r0 / bars) * 0.46);
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = 0.14 + v * 0.4;
+      ctx.lineWidth = lw * 2.8;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * rA, Math.sin(a) * rA);
+      ctx.lineTo(Math.cos(a) * rB, Math.sin(a) * rB);
+      ctx.stroke();
+      ctx.globalAlpha = 0.5 + v * 0.5;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * rA, Math.sin(a) * rA);
+      ctx.lineTo(Math.cos(a) * rB, Math.sin(a) * rB);
+      ctx.stroke();
+      ctx.globalAlpha = 0.16;
+      ctx.lineWidth = lw * 0.8;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (rA - 2), Math.sin(a) * (rA - 2));
+      ctx.lineTo(Math.cos(a) * (rA - len * 0.32), Math.sin(a) * (rA - len * 0.32));
+      ctx.stroke();
+      if (v > 0.55) {
+        const px1 = Math.cos(a) * (rB + 3), py1 = Math.sin(a) * (rB + 3);
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = VIZ.white;
+        ctx.beginPath(); ctx.arc(px1, py1, 1.1 + v * 1.7, 0, VIZ_TAU); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+    // central sphere
+    const core = R * 0.115 * (1 + b.bass * 0.45);
+    const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, core * 6);
+    halo.addColorStop(0, vizA(VIZ.white, 0.9));
+    halo.addColorStop(0.2, vizA(VIZ.gold, 0.7));
+    halo.addColorStop(0.5, vizA(VIZ.accent, 0.2 + b.level * 0.25));
+    halo.addColorStop(1, vizA(VIZ.accent, 0));
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(0, 0, core * 6, 0, VIZ_TAU); ctx.fill();
+    ctx.fillStyle = VIZ.white;
+    ctx.beginPath(); ctx.arc(0, 0, core * 0.42, 0, VIZ_TAU); ctx.fill();
+    ctx.restore();
+    vizWaveRing(ctx, cx, cy, R * 0.3, wave, R * 0.04, vizA(VIZ.gold, 0.75), VIZ.cyan, 1.4 + b.beat * 1.8, 0.7);
+    vizShocks(ctx, shocks, cx, cy, R, dt);
+  }
+
+  function drawDust(t, b, wave, cx, cy, R, dt) {
+    // nebula clouds + galaxy
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < dust.length; i++) {
+      const p = dust[i];
+      p.a += dt * p.sp * (0.35 + b.level * 2.1 + b.beat * 1.6);
+      const rr = R * p.r * (1 + b.beat * 0.055 + Math.sin(t * 0.5 + p.ph) * 0.012);
+      const x = cx + Math.cos(p.a) * rr + px * 10 * p.z;
+      const y = cy + Math.sin(p.a) * rr * 0.78 + py * 7 * p.z;
+      const inner = p.r < 0.5;
+      const mid = p.r < 0.95;
+      const col = inner ? VIZ.gold : mid ? VIZ.violet : VIZ.cyan;
+      const al = (0.1 + p.z * 0.68) * (0.48 + b.level * 0.7);
+      ctx.fillStyle = vizA(col, al);
+      const sz = 0.5 + p.z * 2.0 * (1 + b.beat * 0.35);
+      ctx.beginPath(); ctx.arc(x, y, sz, 0, VIZ_TAU); ctx.fill();
+      if (p.z > 0.88) {
+        const gg = ctx.createRadialGradient(x, y, 0, x, y, sz * 7);
+        gg.addColorStop(0, vizA(col, 0.24));
+        gg.addColorStop(1, vizA(col, 0));
+        ctx.fillStyle = gg;
+        ctx.beginPath(); ctx.arc(x, y, sz * 7, 0, VIZ_TAU); ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // core: rotating superformula star
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(t * 0.05);
+    const pts = quality === 'low' ? 96 : 180;
+    const coreR = R * 0.23 * (1 + b.bass * 0.6 + b.beat * 0.12);
+    const haloR = coreR * 3.5;
+    const outer = ctx.createRadialGradient(0, 0, 0, 0, 0, haloR);
+    outer.addColorStop(0, vizA(VIZ.gold, 0.28 + b.bass * 0.18));
+    outer.addColorStop(0.45, vizA(VIZ.ember, 0.12 + b.mid * 0.08));
+    outer.addColorStop(1, vizA(VIZ.accent, 0));
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = outer;
+    ctx.beginPath(); ctx.arc(0, 0, haloR, 0, VIZ_TAU); ctx.fill();
+    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, coreR);
+    grad.addColorStop(0, vizA(VIZ.white, 0.98));
+    grad.addColorStop(0.22, vizA(VIZ.gold, 0.9));
+    grad.addColorStop(0.58, vizA(VIZ.ember, 0.55 + b.bass * 0.2));
+    grad.addColorStop(1, vizA(VIZ.accent, 0.08));
+    const shape = () => {
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const a = i / pts * VIZ_TAU;
+        const wob = 1 + 0.2 * Math.sin(5 * a + t * 0.9) + 0.09 * Math.sin(9 * a - t * 0.5);
+        const rr = coreR * wob;
+        const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    };
+    ctx.fillStyle = grad;
+    shape(); ctx.fill();
+    ctx.strokeStyle = vizA(VIZ.gold, 0.2 + b.beat * 0.18);
+    ctx.lineWidth = 9 + b.beat * 5;
+    shape(); ctx.stroke();
+    ctx.strokeStyle = vizA(VIZ.gold, 0.8 + b.beat * 0.2);
+    ctx.lineWidth = 1.3 + b.beat * 1.4;
+    shape(); ctx.stroke();
+    // inner counter-rotating ghost
+    ctx.save();
+    ctx.rotate(-t * 0.14);
+    ctx.scale(0.58, 0.58);
+    ctx.strokeStyle = vizA(VIZ.violet, 0.45 + b.treble * 0.3);
+    ctx.lineWidth = 1.4;
+    shape(); ctx.stroke();
+    ctx.restore();
+    // star spikes
+    ctx.strokeStyle = vizA(VIZ.white, 0.35 + b.beat * 0.25);
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 4 + t * 0.02;
+      const len = coreR * (2.3 + b.beat * 1.1);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * coreR * 0.3, Math.sin(a) * coreR * 0.3);
+      ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+      ctx.stroke();
+    }
+    ctx.fillStyle = VIZ.white;
+    ctx.beginPath(); ctx.arc(0, 0, coreR * 0.24, 0, VIZ_TAU); ctx.fill();
+    ctx.restore();
+
+    // waveform ribbon along the lower third
+    if (wave) {
+      const baseY = cy + R * 1.12;
+      const grad2 = ctx.createLinearGradient(cx - R, baseY, cx + R, baseY);
+      grad2.addColorStop(0, vizA(VIZ.cyan, 0));
+      grad2.addColorStop(0.26, vizA(VIZ.cyan, 0.7));
+      grad2.addColorStop(0.5, vizA(VIZ.gold, 0.95));
+      grad2.addColorStop(0.74, vizA(VIZ.violet, 0.7));
+      grad2.addColorStop(1, vizA(VIZ.violet, 0));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.strokeStyle = grad2;
+        ctx.globalAlpha = pass ? 0.85 : 0.16;
+        ctx.lineWidth = pass ? 1.5 + b.beat * 1.8 : 9 + b.beat * 6;
+        ctx.beginPath();
+        for (let i = 0; i <= 180; i++) {
+          const u = i / 180;
+          const idx = Math.floor(u * (wave.length - 1));
+          const v = (wave[idx] - 128) / 128;
+          const x = cx - R * (1.15 - u * 2.3);
+          const y = baseY + v * H * 0.075 + Math.sin(u * 9 + t * 1.1) * H * 0.008;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 0.2;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const u = i / 120, idx = Math.floor(u * (wave.length - 1));
+        const v = (wave[idx] - 128) / 128;
+        const x = cx - R * (0.95 - u * 1.9);
+        const y = baseY + 18 + v * H * 0.045;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // shooting stars
+    if (!reduce && Math.random() < dt * 0.9 && shooters.length < 4) {
+      shooters.push({ x: cx + (Math.random() - 0.5) * W * 0.9, y: cy - H * 0.35, vx: (Math.random() - 0.5) * 240, vy: 260 + Math.random() * 220, life: 0.8, max: 0.8 });
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = shooters.length - 1; i >= 0; i--) {
+      const s = shooters[i];
+      s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+      if (s.life <= 0) { shooters.splice(i, 1); continue; }
+      const a = s.life / s.max;
+      const grad3 = ctx.createLinearGradient(s.x, s.y, s.x - s.vx * 0.12, s.y - s.vy * 0.12);
+      grad3.addColorStop(0, vizA(VIZ.white, a));
+      grad3.addColorStop(1, vizA(VIZ.cyan, 0));
+      ctx.strokeStyle = grad3;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.12, s.y - s.vy * 0.12); ctx.stroke();
+    }
+    ctx.restore();
+
+    vizShocks(ctx, shocks, cx, cy, R, dt);
+  }
+
+  function drawMini(t, b) {
+    ctx.clearRect(0, 0, W, H);
+    const n = 32, gap = W / n;
+    const data = AE.data || null;
+    const sr = AE.ctx ? AE.ctx.sampleRate : 48000;
+    const fft = AE.analyser ? AE.analyser.fftSize : 2048;
+    vizFreq(data, n, sr, fft, miniSpec, t, true);
+    const grad = ctx.createLinearGradient(0, H, 0, 0);
+    grad.addColorStop(0, vizA(VIZ.ember, 0.55));
+    grad.addColorStop(0.55, VIZ.accent);
+    grad.addColorStop(1, VIZ.gold);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < n; i++) {
+      const v = Math.max(0.035, miniSpec[i]);
+      const h = Math.max(2, v * (H - 6));
+      const x = i * gap + gap * 0.22;
+      const w = Math.max(2, gap * 0.56);
+      ctx.globalAlpha = 0.55 + v * 0.45;
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, H - h - 2, w, h);
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = i % 5 === 0 ? VIZ.white : VIZ.gold;
+      ctx.fillRect(x, H - h - 4, w, 1.3);
+    }
+    ctx.globalAlpha = 0.34;
+    ctx.fillStyle = vizA(VIZ.accent, 0.6);
+    ctx.fillRect(0, H - 1.5, W, 1.5);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  function draw(now) {
+    if (reduce) now = t0 + 1200;
+    const t = (now - t0) / 1000;
+    const dt = clamp((now - last) / 1000, 0, 0.05);
+    last = now;
+    const b = AE.bands();
+    const data = AE.data || null;
+    if (AE.analyser && AE.wave) { try { AE.analyser.getByteTimeDomainData(AE.wave); } catch (e) {} }
+    const wave = AE.wave || null;
+    const sr = AE.ctx ? AE.ctx.sampleRate : 48000;
+    const fft = AE.analyser ? AE.analyser.fftSize : 2048;
+    px += (tpx - px) * 0.05; py += (tpy - py) * 0.05;
+
+    if (mini) {
+      drawMini(t, b);
       if (!reduce) raf = requestAnimationFrame(draw);
       return;
     }
-    const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.34;
-    if (preset === 'spectrum') {
-      const n = 96;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-        const v = 0.08 + Math.pow(Math.abs(Math.sin(t * 1.2 + i * 0.55)), 2) * 0.18 + b.level * (0.4 + 0.6 * Math.sin(i * 0.3 + t * 2));
-        const r0 = R * 0.45, r1 = r0 + Math.max(2, v * R * 1.2);
-        ctx.strokeStyle = i % 4 < 2 ? c.accent : c.info;
-        ctx.globalAlpha = 0.15 + v * 0.8;
-        ctx.lineWidth = Math.max(1, R * 0.012);
-        ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke();
-      }
-      ctx.globalAlpha = 0.5;
-      ctx.strokeStyle = c.text; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(cx, cy, R * 0.45, 0, 7); ctx.stroke();
-    } else if (preset === 'dust') {
-      for (const p of parts) {
-        p.a += p.sp * 0.003 * (0.5 + b.level * 3 + b.beat * 2);
-        const r = R * (0.3 + p.r * 1.3) * (1 + b.beat * 0.25 * p.z);
-        const x = cx + Math.cos(p.a) * r, y = cy + Math.sin(p.a) * r * 0.9;
-        ctx.globalAlpha = 0.15 + p.z * 0.55;
-        ctx.fillStyle = p.z > 0.66 ? c.accent : (p.z > 0.33 ? c.info : c.success);
-        ctx.beginPath(); ctx.arc(x, y, 1 + p.z * 2.4 * (1 + b.beat * 0.5), 0, 7); ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-    } else {
-      ctx.strokeStyle = c.accent; ctx.globalAlpha = 0.35;
-      for (let i = 0; i < 4; i++) {
-        const rr = R * (0.35 + i * 0.2) * (1 + b.bass * 0.12 + Math.sin(t * 0.4 + i) * 0.02);
-        ctx.lineWidth = 1 + (i === 0 ? b.beat * 2 : 0.4);
-        ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 7); ctx.stroke();
-      }
-      ctx.globalAlpha = 0.8;
-      ctx.fillStyle = c.accent;
-      ctx.beginPath(); ctx.arc(cx, cy, R * 0.12 * (1 + b.bass * 0.6), 0, 7); ctx.fill();
-      ctx.globalAlpha = 1;
-      for (const p of parts) {
-        p.a += p.sp * 0.004 * (0.4 + b.treble * 3);
-        const r = R * (0.5 + p.r * 0.9) * (1 + b.beat * 0.15);
-        const x = cx + Math.cos(p.a) * r, y = cy + Math.sin(p.a) * r * 0.85;
-        ctx.globalAlpha = 0.2 + p.z * 0.6;
-        ctx.fillStyle = p.z > 0.6 ? c.info : c.success;
-        ctx.beginPath(); ctx.arc(x, y, 0.8 + p.z * 1.8, 0, 7); ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-    }
+
+    const cx = W / 2 + px * 8, cy = H / 2 + py * 5;
+    const R = Math.min(W, H) * (preset === 'dust' ? 0.3 : 0.33);
+    vizFreq(data, 128, sr, fft, spec, t, true);
+    if (b.beat > 0.68 && beatPrev < 0.6) spawnBeat(cx, cy, R, b);
+    beatPrev = b.beat;
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    vizBackdrop(ctx, W, H, t, b, cx, cy, stars, px, py);
+    if (preset === 'spectrum') drawSpectrum(t, b, wave, cx, cy, R, dt);
+    else if (preset === 'dust') drawDust(t, b, wave, cx, cy, R, dt);
+    else drawOrbit(t, b, wave, cx, cy, R, dt);
+    drawSparks(dt);
+    ctx.save();
+    ctx.fillStyle = bgVignette;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
     if (!reduce) raf = requestAnimationFrame(draw);
   }
+
+  function onPointer(e) {
+    const r = canvas.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    tpx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+    tpy = ((e.clientY - r.top) / r.height - 0.5) * 2;
+  }
+  function onLeave() { tpx = 0; tpy = 0; }
+  function onVis() { if (!document.hidden && !reduce) { last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); } }
+
   resize();
   const ro = new ResizeObserver(resize); ro.observe(canvas);
-  if (reduce) { draw(performance.now()); }
+  if (!mini) {
+    canvas.addEventListener('pointermove', onPointer, { passive: true });
+    canvas.addEventListener('pointerleave', onLeave);
+    document.addEventListener('visibilitychange', onVis);
+  }
+  if (reduce) draw(performance.now());
   else raf = requestAnimationFrame(draw);
-  return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  return () => {
+    cancelAnimationFrame(raf); ro.disconnect();
+    if (!mini) {
+      canvas.removeEventListener('pointermove', onPointer);
+      canvas.removeEventListener('pointerleave', onLeave);
+      document.removeEventListener('visibilitychange', onVis);
+    }
+  };
 }
 
 /* --------------------------------------------------------------- dialogs UI --- */

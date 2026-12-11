@@ -157,6 +157,14 @@ async function doAction(action, el) {
     case 'select-mode': UI.selectMode = !UI.selectMode; if (!UI.selectMode) UI.selection.clear(); render(); break;
     case 'new-playlist': createPlaylist(); break;
     case 'back': goBack(); break;
+    case 'viz-full': {
+      const stage = $('vizStage');
+      if (!stage) break;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else if (stage.requestFullscreen) stage.requestFullscreen().catch(() => toast('حالت تمام‌صفحه در این مرورگر ممکن نیست'));
+      else toast('حالت تمام‌صفحه در این مرورگر ممکن نیست');
+      break;
+    }
     case 'now': navigate('now'); break;
     case 'queue': navigate('queue'); break;
     case 'lyrics': navigate('lyrics'); break;
@@ -206,6 +214,23 @@ async function doAction(action, el) {
 }
 
 function setupGlobalEvents() {
+  // کاورهای گم‌شده (آلبوم‌های بدون art در MediaStore) به‌جای آیکون شکسته، دیسک/پس‌زمینه نشان دهند
+  document.addEventListener('error', e => {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG') return;
+    const mode = img.dataset.artFallback;
+    if (!mode) return;
+    if (mode === 'disc') {
+      const span = document.createElement('span');
+      span.className = img.className || 'art-fallback';
+      span.classList.add('art-fallback');
+      span.setAttribute('aria-hidden', 'true');
+      span.innerHTML = icon('disc');
+      img.replaceWith(span);
+    } else {
+      img.remove();
+    }
+  }, true);
   document.addEventListener('click', e => {
     const sel = e.target.closest('[data-select]');
     if (sel) { e.preventDefault(); toggleSelection(sel.dataset.select); return; }
@@ -316,14 +341,43 @@ function setupGlobalEvents() {
 
 /* ---------------------------------------------------------------- native --- */
 function setupNativeBridge() {
+  let deviceStream = [];
   window.__nativeReady = () => { render(); };
   window.__deviceLibrary = arr => {
     try { addDeviceItems(Array.isArray(arr) ? arr : []); } catch (e) {}
     if (route.name === 'home' || route.name === 'files' || route.name === 'library') render();
   };
+  // انتقال تکه‌تکهٔ کتابخانهٔ MediaStore: از یک evaluateJavascript غول‌آسا جلوگیری می‌کند
+  window.__deviceLibraryStart = total => {
+    deviceStream = [];
+    UI.deviceState = 'loading';
+    UI.deviceError = '';
+    if (route.name === 'files') render();
+  };
+  window.__deviceLibraryChunk = arr => {
+    if (!Array.isArray(arr)) return;
+    for (const t of arr) deviceStream.push(t);
+  };
+  window.__deviceLibraryDone = total => {
+    const arr = deviceStream;
+    deviceStream = [];
+    UI.deviceState = 'ok';
+    UI.deviceError = '';
+    addDeviceItems(arr);
+    if (arr.length) toast(fa(arr.length) + ' آهنگ از گوشی خوانده شد');
+    else toast('آهنگی در گوشی پیدا نشد');
+    render();
+  };
+  window.__deviceLibraryError = () => {
+    deviceStream = [];
+    UI.deviceState = 'error';
+    UI.deviceError = 'خواندن کتابخانهٔ گوشی ممکن نشد؛ دوباره اسکن کن';
+    toast(UI.deviceError);
+    render();
+  };
   window.__devicePermResult = ok => {
-    if (ok) { toast('دسترسی صدا فعال شد'); scanDeviceLibrary(true); }
-    else toast('دسترسی به آهنگ‌های گوشی داده نشد');
+    if (ok) toast('دسترسی صدا فعال شد؛ در حال خواندن کتابخانه…');
+    else { UI.deviceState = 'idle'; toast('دسترسی به آهنگ‌های گوشی داده نشد'); }
     render();
   };
   window.__openAudioUri = (uri, name) => {
