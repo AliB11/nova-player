@@ -1,4 +1,4 @@
-# معماری نُوا پلیر ۲.۰
+# معماری نُوا پلیر ۲.۱
 
 ## ۱. شکل کلی
 
@@ -119,19 +119,20 @@ synth:<n>                          قطعهٔ تولیدی (جدا از LIB)
 `MainActivity.kt`:
 
 - WebView با `shouldInterceptRequest` یک سرور same-origin (`https://appassets.androidplatform.net`) می‌سازد: assetها، `/media/<id>` با Range و `/art/<albumId>`.
-- MediaStore را در نخ پس‌زمینه می‌خواند و با `window.__deviceLibrary(json)` به صفحه push می‌کند (کنترل معکوس؛ صفحه چیزی نمی‌کشد).
+- MediaStore را در نخ پس‌زمینه می‌خواند و با پروتکل تکه‌تکه (`__deviceLibraryStart/Chunk/Done`) به صفحه push می‌کند (کنترل معکوس؛ صفحه چیزی نمی‌کشد). هر تکه ۱۸۰ آهنگ است تا کتابخانه‌های بزرگ در یک `evaluateJavascript` غول‌آسا گم نشوند.
+- در اندروید ۱۰+ مسیر از `RELATIVE_PATH` خوانده می‌شود، نه `DATA`؛ اگر projection اصلی در دسترس نبود، با ستون‌های کمینه دوباره تلاش می‌شود. خطای کامل به `__deviceLibraryError` می‌رود و کتابخانهٔ قبلی حفظ می‌شود.
 - مجوز `READ_MEDIA_AUDIO` (33+) / `READ_EXTERNAL_STORAGE` (≤32) و `POST_NOTIFICATIONS` (33+) را می‌خواهد.
 - فایل صوتی باز‌شده از اپ دیگر را با `__openAudioUri` به صفحه می‌دهد.
 - `onBackPressedDispatcher` اول `window.__onBack()` (روتر) و اگر مصرف نشد، اپ را می‌بندد.
 
 `PlaybackService.kt`: سرویس پیش‌زمینه با کانال کم‌اهمیت، اعلان `NotificationCompat` با actions قبلی/پخش/بعدی و متن/وضعیت از JS. دستورها با `callJs("playpause"|"next"|"prev")` به صفحه می‌روند. فوکوس صوتی و توقف با جدا شدن هدفون در Activity است.
 
-> MediaSessionCompat / کنترل صفحهٔ قفل در ۲.۰ پیاده نشده؛ در مستندات هم ادعا نمی‌شود.
+> MediaSessionCompat / کنترل صفحهٔ قفل در ۲.۱ پیاده نشده؛ در مستندات هم ادعا نمی‌شود.
 
 ## ۷. وب/PWA و دسکتاپ
 
 - `manifest.webmanifest`: id، نام فارسی، start_url، scope، تم `#0b0d12`، آیکون ۱۹۲/۵۱۲، shortcuts.
-- `sw.js`: کش `nova-v3`، پیش‌کش `index.html`، manifest، آیکون‌ها، فونت و مارک؛ fallback آفلاین.
+- `sw.js`: کش `nova-v4`، پیش‌کش `index.html`، manifest، آیکون‌ها، فونت و مارک؛ fallback آفلاین.
 - `build-download.mjs`: `download/` → `public/`، APK، `index.html` → `public/app/`، `sw.js`، آیکون‌ها، `static/`، manifest با دو آیکون، تزریق نسخه/حجم/SHA-256 در صفحهٔ دانلود.
 - Electron: `desktop/main.js` پنجرهٔ بدون منوی مزاحم، F11 و کلیدهای مدیا؛ بسته شامل `main.js`, `index.html`, `icon.ico`, `static/**`؛ NSIS با نام `NovaPlayer-Setup-<version>.exe`.
 

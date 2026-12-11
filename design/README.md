@@ -108,6 +108,10 @@ The accent's hue stays in the brass band in both sets. Washes (`--color-accent-s
 
 None. No glass, no decorative gradients, no truncation of user text, no zoom lock, no emoji icons. The one deliberate choice outside the defaults is the album-art-as-only-colour rule: it is recorded here because it governs every future screen.
 
+## Visuals (2.1)
+
+The visualizer is a content surface, not chrome. Each preset is a composed scene — deep sky, orbital grid, dust, spectrum corona, waveform and core — and owns its palette (amber, gold, cyan, violet). The stage stays dark in the light theme, like a projection screen; the badge and header use the normal shell tokens so contrast and focus remain predictable. Fullscreen is a stage action, never a page action.
+
 ## What is not part of this kit
 
 - The visualizer palettes: they are content, not chrome; they live in the Visuals preset code and never leak into the shell.

@@ -6,6 +6,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.Cursor
 import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
@@ -18,6 +19,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -59,7 +61,11 @@ class MainActivity : ComponentActivity() {
         private const val WEB_HOST = "appassets.androidplatform.net"
         private const val WEB_ORIGIN = "https://$WEB_HOST"
         private const val ALBUM_ART_URI = "content://media/external/audio/albumart"
-        private const val ASSET_VERSION = "200" // با versionName همگام نگه داشته شود
+        private const val ASSET_VERSION = "210" // با versionName هم‌گام نگه داشته شود
+        private const val TAG = "NovaPlayer"
+        private const val MAX_TRACKS = 20000
+        private const val CHUNK_SIZE = 180
+        private val SYSTEM_FOLDERS = listOf("/ringtones/", "/notifications/", "/alarms/", "/ui/")
     }
 
 
@@ -73,6 +79,7 @@ class MainActivity : ComponentActivity() {
     private var pendingIntent: Intent? = null
     private var pageReady = false
     private var permissionAskedThisSession = false
+    @Volatile private var libraryPushToken = 0
     private var notifPermissionAsked = false
     private var playbackServiceStarted = false
     private var lastPlaybackTitle = "نُوا پلیر"
@@ -130,6 +137,12 @@ class MainActivity : ComponentActivity() {
         }
 
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                pageReady = false
+                libraryPushToken++ // پاسخ‌های کتابخانهٔ صفحهٔ قبلی دور ریخته شوند
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 pendingIntent?.let { handleAudioIntent(it) }
@@ -322,26 +335,45 @@ class MainActivity : ComponentActivity() {
 
     private fun jsCall(expr: String) {
         if (!::webView.isInitialized) return
-        webView.post { webView.evaluateJavascript(expr, null) }
+        webView.post {
+            try { webView.evaluateJavascript(expr, null) } catch (_: Exception) {}
+        }
     }
 
     /* ---------- چارچوب PUSH کتابخانه — اندروید فعالانه به صفحه می‌دهد ---------- */
 
-    /** کوئری MediaStore روی نخ پس‌زمینه و ارسال نتیجه به صفحه (بدون درخواست از JS) */
+    /** کوئری MediaStore روی نخ پس‌زمینه و ارسال تکه‌تکه به صفحه (بدون درخواست از JS) */
     private fun pushLibraryAsync() {
-        if (!::webView.isInitialized || !pageReady) return
+        if (!::webView.isInitialized || !pageReady || !hasAudioPermission()) return
+        val token = ++libraryPushToken
         Thread {
             try {
-                val json = queryAudioLibraryJson()
-                webView.post {
-                    if (::webView.isInitialized && pageReady) {
-                        webView.evaluateJavascript(
-                            "window.__deviceLibrary && window.__deviceLibrary($json)", null
-                        )
-                    }
+                val all = queryAudioLibrary()
+                val total = all.length()
+                evaluateLibraryJs(token, "window.__deviceLibraryStart && window.__deviceLibraryStart($total)")
+                var offset = 0
+                while (offset < total && token == libraryPushToken) {
+                    val end = minOf(offset + CHUNK_SIZE, total)
+                    val part = JSONArray()
+                    for (i in offset until end) part.put(all.get(i))
+                    evaluateLibraryJs(token, "window.__deviceLibraryChunk && window.__deviceLibraryChunk($part)")
+                    offset = end
                 }
-            } catch (_: Exception) {}
+                evaluateLibraryJs(token, "window.__deviceLibraryDone && window.__deviceLibraryDone($total)")
+                Log.i(TAG, "MediaStore: $total tracks")
+            } catch (e: Exception) {
+                Log.e(TAG, "MediaStore library push failed", e)
+                evaluateLibraryJs(token, "window.__deviceLibraryError && window.__deviceLibraryError('read_failed')")
+            }
         }.start()
+    }
+
+    private fun evaluateLibraryJs(token: Int, js: String) {
+        webView.post {
+            if (token == libraryPushToken && pageReady) {
+                try { webView.evaluateJavascript(js, null) } catch (_: Exception) {}
+            }
+        }
     }
 
     override fun onResume() {
@@ -489,56 +521,131 @@ class MainActivity : ComponentActivity() {
     private fun notFound(): WebResourceResponse =
         WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, ByteArrayInputStream(ByteArray(0)))
 
-    /** کوئری کتابخانه — جدا از پل تا چارچوب PUSH هم از آن استفاده کند */
-    private fun queryAudioLibraryJson(): String {
-        if (!hasAudioPermission()) return "[]"
-        return try {
-            val out = JSONArray()
-            val projection = arrayOf(
-                MediaStore.Audio.Media._ID,
-                MediaStore.Audio.Media.TITLE,
-                MediaStore.Audio.Media.ARTIST,
-                MediaStore.Audio.Media.ALBUM,
-                MediaStore.Audio.Media.ALBUM_ID,
-                MediaStore.Audio.Media.DURATION,
-                MediaStore.Audio.Media.DATA
-            )
-            // فقط قطعات ۳۰ ثانیه به بالا (صداهای سیستم و نوتیفیکیشن حذف شوند)
-            val selection = "${MediaStore.Audio.Media.DURATION} >= ?"
-            val selectionArgs = arrayOf("30000")
-            contentResolver.query(
-                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                projection, selection, selectionArgs,
-                "${MediaStore.Audio.Media.TITLE} COLLATE LOCALIZED ASC"
-            )?.use { c ->
-                val idIdx = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-                val titleIdx = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-                val artistIdx = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-                val albumIdx = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-                val albumIdIdx = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
-                val durIdx = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
-                val pathIdx = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
-                var count = 0
-                while (c.moveToNext() && count < 10000) {
-                    count++
-                    val mediaId = c.getLong(idIdx)
-                    val uri = ContentUris.withAppendedId(
-                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId
-                    )
+    /**
+     * کوئری کتابخانه — جدا از پل تا چارچوب PUSH هم از آن استفاده کند.
+     * خطاها عمداً بلعیده نمی‌شوند تا pushLibraryAsync بتواند خطا را به UI بدهد
+     * و کتابخانهٔ قبلی پاک نشود.
+     */
+    private fun queryAudioLibrary(): JSONArray {
+        if (!hasAudioPermission()) throw SecurityException("READ_MEDIA_AUDIO not granted")
+        val uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val base = mutableListOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST,
+            MediaStore.Audio.Media.ALBUM,
+            MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.DURATION
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            base.add(MediaStore.Audio.Media.RELATIVE_PATH)
+        } else {
+            base.add(MediaStore.Audio.Media.DATA)
+        }
+        val minimal = base.filter {
+            it != MediaStore.Audio.Media.RELATIVE_PATH && it != MediaStore.Audio.Media.DATA
+        }.toTypedArray()
+        val attempts = listOf(
+            base.toTypedArray() to "${MediaStore.Audio.Media.TITLE} ASC",
+            base.toTypedArray() to null,
+            minimal to null
+        )
+        var last: Exception? = null
+        for ((projection, sort) in attempts) {
+            try {
+                return readAudioRows(uri, projection, sort)
+            } catch (e: Exception) {
+                last = e
+                Log.w(TAG, "MediaStore query attempt failed (${projection.size} columns)", e)
+            }
+        }
+        throw last ?: IOException("MediaStore query failed")
+    }
+
+    private fun readAudioRows(uri: Uri, projection: Array<String>, sort: String?): JSONArray {
+        val out = JSONArray()
+        var skippedRows = 0
+        val cursor: Cursor = contentResolver.query(uri, projection, null, null, sort)
+            ?: throw IOException("MediaStore returned null cursor")
+        cursor.use { c ->
+            val idIdx = c.getColumnIndex(MediaStore.Audio.Media._ID)
+            if (idIdx < 0) throw IOException("MediaStore missing _ID column")
+            val titleIdx = c.getColumnIndex(MediaStore.Audio.Media.TITLE)
+            val artistIdx = c.getColumnIndex(MediaStore.Audio.Media.ARTIST)
+            val albumIdx = c.getColumnIndex(MediaStore.Audio.Media.ALBUM)
+            val albumIdIdx = c.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
+            val durIdx = c.getColumnIndex(MediaStore.Audio.Media.DURATION)
+            val relIdx = c.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
+            val dataIdx = c.getColumnIndex(MediaStore.Audio.Media.DATA)
+            while (c.moveToNext() && out.length() < MAX_TRACKS) {
+                try {
+                    val id = c.getLong(idIdx)
+                    if (id <= 0) continue
+                    val durationMs = if (durIdx >= 0 && !c.isNull(durIdx)) c.getLong(durIdx) else 0L
+                    // صداهای سیستم/نوتیفیکیشن معمولاً زیر ۳ ثانیه‌اند؛ فایل‌های بدون مدت را نگه می‌داریم
+                    if (durationMs in 1..2999) continue
+                    val rel = if (relIdx >= 0 && !c.isNull(relIdx)) c.getString(relIdx) else null
+                    val data = if (dataIdx >= 0 && !c.isNull(dataIdx)) c.getString(dataIdx) else null
+                    val relFolder = rel?.trim()?.trimEnd('/')
+                    val path = when {
+                        !relFolder.isNullOrBlank() -> relFolder
+                        !data.isNullOrBlank() -> data
+                        else -> ""
+                    }
+                    val probe = "/" + path.lowercase().replace('\\', '/')
+                    if (SYSTEM_FOLDERS.any { probe.contains(it) }) continue
+                    val folder = when {
+                        !relFolder.isNullOrBlank() -> relFolder
+                        !data.isNullOrBlank() -> parentOf(data)
+                        else -> "حافظه گوشی"
+                    }
+                    val rawTitle = if (titleIdx >= 0) cleanTag(c.getString(titleIdx)) else ""
                     out.put(JSONObject().apply {
-                        put("id", mediaId)
-                        put("title", c.getString(titleIdx) ?: "بدون نام")
-                        put("artist", c.getString(artistIdx) ?: "")
-                        put("album", c.getString(albumIdx) ?: "")
-                        put("albumId", c.getLong(albumIdIdx))
-                        put("duration", c.getLong(durIdx) / 1000.0)
-                        put("path", c.getString(pathIdx) ?: "")
-                        put("uri", uri.toString())
+                        put("id", id)
+                        put("title", rawTitle.ifBlank { "بدون نام" })
+                        put("artist", if (artistIdx >= 0) cleanTag(c.getString(artistIdx)) else "")
+                        put("album", if (albumIdx >= 0) cleanTag(c.getString(albumIdx)) else "")
+                        put("albumId", if (albumIdIdx >= 0 && !c.isNull(albumIdIdx)) c.getLong(albumIdIdx) else 0L)
+                        put("duration", if (durationMs > 0) durationMs / 1000.0 else 0.0)
+                        put("path", path)
+                        put("folder", folder)
+                        put(
+                            "uri",
+                            ContentUris.withAppendedId(
+                                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id
+                            ).toString()
+                        )
                     })
+                } catch (rowError: Exception) {
+                    skippedRows++
+                    Log.w(TAG, "Skipping unreadable MediaStore row", rowError)
                 }
             }
-            out.toString()
+        }
+        // اگر ستون‌ها در دسترس نبودند، با projection ساده‌تر دوباره تلاش شود
+        if (out.length() == 0 && skippedRows > 0) {
+            throw IOException("all MediaStore rows unreadable ($skippedRows)")
+        }
+        return out
+    }
+
+    private fun cleanTag(value: String?): String {
+        val s = value?.trim().orEmpty()
+        return if (s.equals("<unknown>", true) || s == "unknown") "" else s
+    }
+
+    private fun parentOf(path: String): String {
+        val s = path.trimEnd('/', '\\')
+        val i = maxOf(s.lastIndexOf('/'), s.lastIndexOf('\\'))
+        return if (i > 0) s.substring(0, i) else "حافظه گوشی"
+    }
+
+    /** رابط قدیمی JSON برای سازگاری؛ مسیر اصلی همان push تکه‌تکه است */
+    private fun queryAudioLibraryJson(): String {
+        return try {
+            queryAudioLibrary().toString()
         } catch (e: Exception) {
+            Log.e(TAG, "MediaStore JSON query failed", e)
             "[]"
         }
     }
@@ -714,6 +821,15 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun finishApp() {
             runOnUiThread { finish() }
+        }
+
+        /** درخواست اسکن دوباره از UI (دکمهٔ «اسکن»/«اجازه می‌دهم») */
+        @JavascriptInterface
+        fun requestLibraryRefresh() {
+            runOnUiThread {
+                if (hasAudioPermission()) pushLibraryAsync()
+                else notifyPermissionResult(false)
+            }
         }
 
         /** فهرست کامل آهنگ‌های گوشی به‌صورت JSON — فقط پس از اعطای مجوز */
