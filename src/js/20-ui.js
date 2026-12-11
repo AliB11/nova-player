@@ -8,7 +8,7 @@ const UI = {
   selection: new Set(), selectMode: false, editPlaylist: false,
   seekDragging: false, seekPreview: 0, contextKeys: [], contextLabel: 'کتابخانه',
   after: null, vizPreset: 'orbit', m3uMode: false,
-  deviceState: 'idle', deviceError: ''
+  deviceState: 'idle', deviceError: '', playerArtKey: ''
 };
 
 function toast(msg) {
@@ -124,7 +124,11 @@ function updatePlayerUI() {
   const it = PLAYER.item();
   const has = !!it;
   const pArt = $('pArt');
-  if (pArt) pArt.innerHTML = it ? artHTML(it, 'cover') : `<span class="art-fallback">${icon('disc')}</span>`;
+  const artKey = it ? (it.key + '|' + (it.art || '')) : '';
+  if (pArt && UI.playerArtKey !== artKey) {
+    pArt.innerHTML = it ? artHTML(it, 'cover') : `<span class="art-fallback">${icon('disc')}</span>`;
+    UI.playerArtKey = artKey;
+  }
   $('pTitle').textContent = it ? it.name : 'چیزی انتخاب نشده';
   $('pMeta').textContent = it ? (it.artist || '') + (it.album ? ' · ' + it.album : '') : 'کتابخانه‌ات را باز کن';
   $('pFav').classList.toggle('is-favorite', it ? STORE.favorites.includes(it.key) : false);

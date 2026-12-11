@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
         private const val WEB_HOST = "appassets.androidplatform.net"
         private const val WEB_ORIGIN = "https://$WEB_HOST"
         private const val ALBUM_ART_URI = "content://media/external/audio/albumart"
-        private const val ASSET_VERSION = "210" // با versionName هم‌گام نگه داشته شود
+        private const val ASSET_VERSION = "211" // با versionName هم‌گام نگه داشته شود
         private const val TAG = "NovaPlayer"
         private const val MAX_TRACKS = 20000
         private const val CHUNK_SIZE = 180

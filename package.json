@@ -1,7 +1,7 @@
 {
   "name": "nova-player-site",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "صفحه دانلود + نسخه وب پلیر نُوا",
   "scripts": {
     "build:app": "node build-app.mjs",
