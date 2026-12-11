@@ -1,0 +1,219 @@
+/* ============================================================
+   Nova Player — Design tokens
+   The only file in the app allowed to hold raw visual values.
+   Artboards: design/artboards ; App build inlines this file.
+   Owner decisions: design/README.md
+   ============================================================ */
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("../static/fonts/Vazirmatn-Variable.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Typography */
+  --font-ui: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  --text-caption: 12px;
+  --text-meta: 13px;
+  --text-body: 16px;
+  --text-body-lg: 17px;
+  --text-title-sm: 20px;
+  --text-title: 24px;
+  --text-display: 28px;
+  --text-display-lg: 32px;
+  --leading-caption: 1.5;
+  --leading-body: 1.75;
+  --leading-title: 1.4;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* Controls and icons */
+  --control-sm: 32px;
+  --control-md: 40px;
+  --control-lg: 44px;
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+  --icon-stroke: 1.75;
+
+  /* Layout */
+  --sidebar-width: 240px;
+  --content-max: 1120px;
+  --player-height: 76px;
+  --topbar-height: 64px;
+  --bottom-nav-height: 64px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* Elevation */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-2: 0 16px 40px rgba(0, 0, 0, 0.38);
+  --shadow-color: rgba(0, 0, 0, 0.38);
+
+  /* Motion */
+  --motion-fast: 140ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Z-index */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-player: 30;
+  --z-nav: 40;
+  --z-sheet: 60;
+  --z-dialog: 70;
+  --z-toast: 90;
+
+  /* Colour — dark (default) */
+  --color-bg: #0b0d12;
+  --color-bg-deep: #080a0e;
+  --color-surface: #141821;
+  --color-surface-alt: #171c26;
+  --color-surface-raised: #1b202b;
+  --color-surface-hover: #232a36;
+  --color-surface-active: #2b3342;
+  --color-player: #10131a;
+  --color-text: #f4f6fa;
+  --color-text-secondary: #bac2ce;
+  --color-text-muted: #939cad;
+  --color-border: #262d39;
+  --color-border-control: #6a768c;
+  --color-divider: #262d39;
+  --color-track: #2e3644;
+  --color-skeleton: #1d232e;
+  --color-accent: #e8a33d;
+  --color-accent-hover: #f2b457;
+  --color-accent-pressed: #d4912e;
+  --color-accent-ink: #241703;
+  --color-accent-soft: #2b2112;
+  --color-accent-soft-text: #f0c27a;
+  --color-focus: #f2b457;
+  --color-danger: #f07a82;
+  --color-danger-soft: #2c171b;
+  --color-success: #5ad39a;
+  --color-success-soft: #102a20;
+  --color-warning: #ebc35a;
+  --color-warning-soft: #2b2410;
+  --color-info: #8fb8ff;
+  --color-info-soft: #142238;
+  --color-selection: #2b2112;
+  --color-selection-text: #f0c27a;
+  --color-scrim: rgba(0, 0, 0, 0.64);
+}
+
+/* Explicit light theme (owner choice, 2026-12-11) */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f4f5f7;
+  --color-bg-deep: #eceef2;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f8f9fb;
+  --color-surface-raised: #f0f2f6;
+  --color-surface-hover: #e9ecf1;
+  --color-surface-active: #dde2ea;
+  --color-player: #ffffff;
+  --color-text: #141821;
+  --color-text-secondary: #495260;
+  --color-text-muted: #5f6876;
+  --color-border: #e1e5eb;
+  --color-border-control: #7d889b;
+  --color-divider: #e1e5eb;
+  --color-track: #dce1e8;
+  --color-skeleton: #e7eaf0;
+  --color-accent: #8f4e00;
+  --color-accent-hover: #a65e00;
+  --color-accent-pressed: #7a4200;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: #f4e6d3;
+  --color-accent-soft-text: #6e3c00;
+  --color-focus: #8f4e00;
+  --color-danger: #b4232e;
+  --color-danger-soft: #fcebec;
+  --color-success: #1e7a4d;
+  --color-success-soft: #e7f6ee;
+  --color-warning: #8a5a00;
+  --color-warning-soft: #fbf2dc;
+  --color-info: #255ea8;
+  --color-info-soft: #e8f0fb;
+  --color-selection: #f4e6d3;
+  --color-selection-text: #6e3c00;
+  --color-scrim: rgba(16, 18, 24, 0.5);
+  --shadow-1: 0 1px 2px rgba(16, 18, 24, 0.08);
+  --shadow-2: 0 16px 40px rgba(16, 18, 24, 0.16);
+  --shadow-color: rgba(16, 18, 24, 0.16);
+}
+
+/* System light when the person has not picked a theme.
+   Keep these values identical to the block above; design/check.mjs enforces it. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --color-bg: #f4f5f7;
+    --color-bg-deep: #eceef2;
+    --color-surface: #ffffff;
+    --color-surface-alt: #f8f9fb;
+    --color-surface-raised: #f0f2f6;
+    --color-surface-hover: #e9ecf1;
+    --color-surface-active: #dde2ea;
+    --color-player: #ffffff;
+    --color-text: #141821;
+    --color-text-secondary: #495260;
+    --color-text-muted: #5f6876;
+    --color-border: #e1e5eb;
+    --color-border-control: #7d889b;
+    --color-divider: #e1e5eb;
+    --color-track: #dce1e8;
+    --color-skeleton: #e7eaf0;
+    --color-accent: #8f4e00;
+    --color-accent-hover: #a65e00;
+    --color-accent-pressed: #7a4200;
+    --color-accent-ink: #ffffff;
+    --color-accent-soft: #f4e6d3;
+    --color-accent-soft-text: #6e3c00;
+    --color-focus: #8f4e00;
+    --color-danger: #b4232e;
+    --color-danger-soft: #fcebec;
+    --color-success: #1e7a4d;
+    --color-success-soft: #e7f6ee;
+    --color-warning: #8a5a00;
+    --color-warning-soft: #fbf2dc;
+    --color-info: #255ea8;
+    --color-info-soft: #e8f0fb;
+    --color-selection: #f4e6d3;
+    --color-selection-text: #6e3c00;
+    --color-scrim: rgba(16, 18, 24, 0.5);
+    --shadow-1: 0 1px 2px rgba(16, 18, 24, 0.08);
+    --shadow-2: 0 16px 40px rgba(16, 18, 24, 0.16);
+    --shadow-color: rgba(16, 18, 24, 0.16);
+  }
+}

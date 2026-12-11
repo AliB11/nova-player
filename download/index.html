@@ -3,179 +3,234 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#05010f">
-<meta name="description" content="دانلود مستقیم نسخه اندروید نُوا پلیر — موزیک‌پلیر با اکولایزر کیهانی ۵ لایه و کوک ۴۳۲ هرتز">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322d3ee'/%3E%3Cstop offset='.55' stop-color='%23a855f7'/%3E%3Cstop offset='1' stop-color='%23f472b6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='%230a0420'/%3E%3Ccircle cx='32' cy='32' r='26' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%230a0420'/%3E%3Ccircle cx='32' cy='32' r='8.5' fill='none' stroke='%2322d3ee' stroke-width='4'/%3E%3C/svg%3E">
-<title>دانلود نُوا پلیر — نسخه اندروید</title>
+<meta name="theme-color" content="#0b0d12">
+<meta name="description" content="دانلود مستقیم نُوا پلیر ۲.۰ — پلیر آفلاین با کتابخانه پایدار، پلی‌لیست، صف پخش و ویژوالایزر">
+<link rel="icon" href="img/icon.png" type="image/png">
+<title>دانلود نُوا پلیر — نسخه __APP_VERSION__</title>
 <style>
-:root{
-  --bg0:#05010f; --bg1:#0a0420;
-  --a1:#22d3ee; --a2:#a855f7; --a3:#f472b6; --ok:#34d399; --warn:#fbbf24;
-  --glow1:rgba(34,211,238,.45); --glow2:rgba(168,85,247,.45);
-  --txt:#e9e6ff; --txt-dim:#9a93c9;
-  --glass:rgba(14,10,34,.58); --glass-brd:rgba(168,85,247,.28);
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("app/static/fonts/Vazirmatn-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
 }
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-html{scroll-behavior:smooth;}
-body{
-  min-height:100vh; color:var(--txt);
-  font-family:'Vazirmatn',Vazirmatn,'Segoe UI',Tahoma,sans-serif;
-  background:
-    radial-gradient(circle at 78% -10%, rgba(168,85,247,.30) 0%, transparent 45%),
-    radial-gradient(circle at 12% 4%, rgba(34,211,238,.22) 0%, transparent 42%),
-    radial-gradient(circle at 50% 118%, rgba(244,114,182,.18) 0%, transparent 50%),
-    linear-gradient(180deg,var(--bg1),var(--bg0) 70%);
-  background-attachment:fixed;
-  -webkit-font-smoothing:antialiased;
+:root {
+  --bg: #0b0d12;
+  --surface: #12151c;
+  --raised: #1a1f29;
+  --border: #262d38;
+  --border-strong: #354050;
+  --text: #f4f6fa;
+  --muted: #a7b0be;
+  --accent: #e8a33d;
+  --accent-ink: #1a1204;
+  --success: #5ad39a;
+  --warn: #e5b567;
+  --danger: #e06868;
+  --radius: 12px;
+  --radius-lg: 18px;
 }
-body::before{
-  content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.35;
-  background-image:
-    radial-gradient(1.4px 1.4px at 20% 30%, rgba(233,230,255,.8) 50%, transparent 51%),
-    radial-gradient(1.2px 1.2px at 70% 62%, rgba(34,211,238,.85) 50%, transparent 51%),
-    radial-gradient(1.6px 1.6px at 42% 84%, rgba(244,114,182,.8) 50%, transparent 51%),
-    radial-gradient(1.1px 1.1px at 86% 18%, rgba(233,230,255,.75) 50%, transparent 51%),
-    radial-gradient(1.3px 1.3px at 8% 74%, rgba(168,85,247,.85) 50%, transparent 51%),
-    radial-gradient(1.2px 1.2px at 58% 8%, rgba(233,230,255,.6) 50%, transparent 51%);
-  background-size:640px 640px, 520px 520px, 760px 760px, 580px 580px, 690px 690px, 480px 480px;
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { color-scheme: dark; }
+body {
+  min-height: 100vh;
+  color: var(--text);
+  font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  font-size: 15px;
+  line-height: 1.9;
 }
-.wrap{position:relative; z-index:1; max-width:880px; margin:0 auto; padding:34px 18px 44px;}
+a { color: var(--accent); text-decoration: none; }
+button, input { font: inherit; }
+.wrap { max-width: 920px; margin: 0 auto; padding: 28px 18px 40px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-/* ---------- header ---------- */
-header{display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:30px;}
-.brand{display:flex; align-items:center; gap:12px;}
-.brand img{width:46px; height:46px; border-radius:13px; box-shadow:0 0 22px var(--glow2);}
-.brand h1{font-size:1.16rem; font-weight:800; letter-spacing:.02em;}
-.brand small{display:block; color:var(--txt-dim); font-size:.76rem; font-weight:500; margin-top:2px;}
-.chip{
-  display:inline-flex; align-items:center; gap:6px; font-size:.74rem; font-weight:700;
-  padding:6px 12px; border-radius:999px; white-space:nowrap;
-  border:1px solid var(--glass-brd); background:var(--glass); color:var(--txt-dim);
-  backdrop-filter:blur(10px);
+/* header */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; flex-wrap: wrap;
+  padding-block-end: 18px; margin-block-end: 30px;
+  border-block-end: 1px solid var(--border);
 }
-.chip .dot{width:7px; height:7px; border-radius:50%; background:var(--ok); box-shadow:0 0 8px var(--ok);}
-
-/* ---------- hero ---------- */
-.hero{
-  display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:26px; align-items:center;
-  padding:26px; border-radius:26px;
-  border:1px solid var(--glass-brd); background:var(--glass);
-  backdrop-filter:blur(16px);
-  box-shadow:0 24px 60px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.05);
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand img { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); }
+.brand h1 { font-size: 1rem; font-weight: 800; letter-spacing: .01em; }
+.brand small { display: block; color: var(--muted); font-size: .76rem; font-weight: 500; margin-block-start: 1px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--muted); font-size: .74rem; font-weight: 600;
+  white-space: nowrap;
 }
-.eyebrow{font-size:.72rem; font-weight:800; letter-spacing:.16em; color:var(--a1); text-transform:uppercase;}
-.hero h2{font-size:clamp(1.55rem,4.4vw,2.15rem); line-height:1.35; font-weight:900; margin:8px 0 10px;}
-.hero h2 span{
-  background:linear-gradient(90deg,var(--a1),var(--a2) 55%,var(--a3));
-  -webkit-background-clip:text; background-clip:text; color:transparent;
+.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+
+/* hero */
+.hero {
+  display: grid; grid-template-columns: minmax(0, 1fr) 232px;
+  gap: 30px; align-items: center;
+  padding: 30px; border: 1px solid var(--border);
+  border-radius: var(--radius-lg); background: var(--surface);
 }
-.hero p{color:var(--txt-dim); font-size:.92rem; line-height:1.95; max-width:46ch;}
-.meta{display:flex; flex-wrap:wrap; gap:8px; margin-top:16px;}
-.meta .chip{font-size:.72rem;}
-.meta .chip b{color:var(--txt); font-weight:800;}
-
-/* QR card */
-.qr-card{
-  justify-self:center; text-align:center; padding:16px 16px 12px; border-radius:22px;
-  border:1px solid var(--glass-brd); background:rgba(5,1,15,.55);
-  box-shadow:0 0 34px -8px var(--glow2);
+.eyebrow { color: var(--accent); font-size: .7rem; font-weight: 800; letter-spacing: .14em; }
+.hero h2 { font-size: clamp(1.6rem, 4.4vw, 2.25rem); line-height: 1.4; font-weight: 800; margin: 8px 0 12px; }
+.hero h2 span { color: var(--accent); }
+.hero p { color: var(--muted); font-size: .89rem; line-height: 2; max-width: 48ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 7px; margin-block-start: 18px; }
+.meta .chip b { color: var(--text); font-weight: 700; }
+.qr-card {
+  justify-self: center; text-align: center; padding: 14px 14px 10px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg);
 }
-.qr-card .qr-pad{padding:10px; border-radius:16px; background:#fff; line-height:0;}
-#qr{display:block; width:178px; height:178px; max-width:100%;}
-.qr-card label{display:block; margin-top:10px; font-size:.74rem; font-weight:700; color:var(--txt-dim);}
+.qr-card .qr-pad { padding: 9px; border-radius: 10px; background: #fff; line-height: 0; }
+#qr { display: block; width: 170px; height: 170px; max-width: 100%; }
+.qr-card label { display: block; margin-block-start: 9px; font-size: .72rem; font-weight: 600; color: var(--muted); }
 
-/* ---------- download button ---------- */
-.action{margin:26px 0 10px;}
-.btn-dl{
-  position:relative; display:flex; align-items:center; justify-content:center; gap:12px;
-  width:100%; padding:19px 22px; border:0; border-radius:20px; cursor:pointer;
-  font-family:inherit; font-size:1.12rem; font-weight:900; color:#04121a; text-decoration:none;
-  background:linear-gradient(100deg,var(--a1),var(--a2) 60%,var(--a3));
-  background-size:180% 100%; background-position:0 0;
-  box-shadow:0 18px 40px -18px var(--glow2), 0 0 0 1px rgba(255,255,255,.12) inset;
-  transition:background-position .5s ease, transform .18s ease, box-shadow .3s ease;
+/* actions */
+.action { margin: 22px 0 8px; }
+.btn-dl {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  width: 100%; padding: 17px 22px; border: 0; border-radius: var(--radius-lg);
+  cursor: pointer; font-size: 1.06rem; font-weight: 800;
+  color: var(--accent-ink); background: var(--accent);
+  transition: background-color .18s ease, transform .18s ease;
 }
-.btn-dl:hover{background-position:100% 0; transform:translateY(-2px); box-shadow:0 22px 46px -16px var(--glow2), 0 0 0 1px rgba(255,255,255,.2) inset;}
-.btn-dl:active{transform:translateY(0) scale(.99);}
-.btn-dl svg{flex:0 0 auto; width:26px; height:26px;}
-.btn-dl .txt{display:flex; flex-direction:column; align-items:flex-start; gap:1px; text-align:right;}
-.btn-dl .txt small{font-size:.72rem; font-weight:700; opacity:.78;}
-.note{text-align:center; color:var(--txt-dim); font-size:.78rem; margin-top:10px; line-height:1.8;}
-.note b{color:var(--txt);}
+.btn-dl:hover { background: #f0b453; transform: translateY(-1px); }
+.btn-dl:active { transform: translateY(0); }
+.btn-dl svg { flex: none; width: 24px; height: 24px; }
+.btn-dl .txt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: right; }
+.btn-dl .txt small { font-size: .72rem; font-weight: 600; opacity: .8; }
+.note { text-align: center; color: var(--muted); font-size: .77rem; margin-block-start: 9px; line-height: 1.9; }
+.note b { color: var(--text); }
+.warnline { color: var(--warn) !important; }
+.alt-links { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-block-start: 14px; }
+.btn-ghost {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 16px; border-radius: 999px;
+  border: 1px solid var(--border-strong); background: transparent;
+  color: var(--text); font-size: .8rem; font-weight: 600;
+  transition: border-color .18s ease, background-color .18s ease;
+}
+.btn-ghost:hover { border-color: var(--accent); background: rgba(232,163,61,.07); }
+.btn-ghost svg { width: 17px; height: 17px; }
 
-/* ---------- progress ---------- */
-#prog{display:none; margin-top:12px; padding:14px 16px; border-radius:16px;
-  border:1px solid var(--glass-brd); background:var(--glass); backdrop-filter:blur(10px);}
-#prog.on{display:block;}
-#prog .row{display:flex; justify-content:space-between; align-items:center; font-size:.8rem; font-weight:700; color:var(--txt-dim); margin-bottom:8px;}
-#prog .bar{height:8px; border-radius:999px; background:rgba(168,85,247,.16); overflow:hidden;}
-#prog .fill{height:100%; width:0%; border-radius:999px;
-  background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3)); transition:width .25s ease;}
+/* progress */
+#prog {
+  display: none; margin-block-start: 12px; padding: 13px 15px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+}
+#prog.on { display: block; }
+#prog .row { display: flex; justify-content: space-between; font-size: .78rem; font-weight: 600; color: var(--muted); margin-block-end: 7px; }
+#prog .bar { height: 6px; border-radius: 999px; background: var(--raised); overflow: hidden; }
+#prog .fill { height: 100%; width: 0%; border-radius: 999px; background: var(--accent); transition: width .25s ease; }
 
-/* ---------- sections ---------- */
-section{margin-top:34px;}
-h3.t{font-size:1.06rem; font-weight:800; margin-bottom:14px; display:flex; align-items:center; gap:9px;}
-h3.t::before{content:""; width:5px; height:20px; border-radius:3px; background:linear-gradient(180deg,var(--a1),var(--a2));}
-.steps{display:grid; gap:12px;}
-.step{display:flex; gap:14px; align-items:flex-start; padding:16px 18px; border-radius:18px;
-  border:1px solid var(--glass-brd); background:var(--glass); backdrop-filter:blur(10px);}
-.step .n{flex:0 0 34px; height:34px; border-radius:12px; display:grid; place-items:center;
-  font-weight:900; font-size:.88rem; color:#04121a; background:linear-gradient(135deg,var(--a1),var(--a2));}
-.step h4{font-size:.93rem; font-weight:800; margin-bottom:3px;}
-.step p{color:var(--txt-dim); font-size:.82rem; line-height:1.85;}
+/* sections */
+section { margin-block-start: 34px; }
+h3.t { font-size: .98rem; font-weight: 800; margin-block-end: 14px; display: flex; align-items: center; gap: 9px; }
+h3.t::before { content: ""; width: 4px; height: 17px; border-radius: 2px; background: var(--accent); }
+.steps { display: grid; gap: 10px; }
+.step {
+  display: flex; gap: 13px; align-items: flex-start;
+  padding: 15px 16px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface);
+}
+.step .n {
+  flex: 0 0 30px; height: 30px; border-radius: 9px;
+  display: grid; place-items: center;
+  font-size: .82rem; font-weight: 800; color: var(--accent);
+  background: rgba(232,163,61,.12); border: 1px solid rgba(232,163,61,.22);
+}
+.step h4 { font-size: .9rem; font-weight: 700; margin-block-end: 2px; }
+.step p { color: var(--muted); font-size: .8rem; line-height: 1.9; }
+.step b { color: var(--text); }
+.warn {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 15px 16px; border: 1px solid rgba(229,181,103,.3);
+  border-radius: var(--radius); background: rgba(229,181,103,.06);
+  margin-block-start: 12px;
+}
+.warn svg { flex: none; width: 20px; height: 20px; color: var(--warn); margin-block-start: 2px; }
+.warn p { font-size: .8rem; line-height: 1.9; color: #e8d3aa; }
+.warn b { color: var(--warn); }
 
-.warn{display:flex; gap:13px; align-items:flex-start; padding:16px 18px; border-radius:18px; margin-top:14px;
-  border:1px solid rgba(251,191,36,.35); background:rgba(251,191,36,.07);}
-.warn svg{flex:0 0 auto; width:22px; height:22px; color:var(--warn); margin-top:1px;}
-.warn p{font-size:.83rem; line-height:1.9; color:#f5dfa6;}
-.warn b{color:var(--warn);}
+/* features */
+.features { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+.feature { padding: 15px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.feature h4 { font-size: .88rem; font-weight: 700; margin-block-end: 3px; }
+.feature p { color: var(--muted); font-size: .79rem; line-height: 1.85; }
 
-.grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;}
-.card{padding:16px 18px; border-radius:18px; border:1px solid var(--glass-brd);
-  background:var(--glass); backdrop-filter:blur(10px);}
-.card .k{font-size:.72rem; color:var(--txt-dim); font-weight:700; margin-bottom:5px;}
-.card .v{font-size:.88rem; font-weight:800; word-break:break-all; line-height:1.6;}
-.truncate{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
-.copy{border:1px solid var(--glass-brd); background:rgba(34,211,238,.1); color:var(--a1);
-  font-family:inherit; font-size:.72rem; font-weight:800; padding:5px 11px; border-radius:999px; cursor:pointer;}
-.copy:active{transform:scale(.96);}
-.hash{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.7rem; direction:ltr;
-  unicode-bidi:embed; color:var(--txt-dim); font-weight:600; display:block; margin-top:2px;}
+/* specs */
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+.card { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.card .k { font-size: .7rem; color: var(--muted); font-weight: 600; margin-block-end: 3px; }
+.card .v { font-size: .85rem; font-weight: 700; word-break: break-all; line-height: 1.7; }
+.truncate { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.copy {
+  border: 1px solid var(--border-strong); background: transparent; color: var(--accent);
+  font-size: .7rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; cursor: pointer;
+}
+.copy:hover { border-color: var(--accent); }
+.hash {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .68rem; direction: ltr; unicode-bidi: embed;
+  color: var(--muted); font-weight: 500; display: block; margin-block-start: 2px;
+  overflow-wrap: anywhere;
+}
 
-details.alt{margin-top:14px; border:1px solid var(--glass-brd); border-radius:18px; background:var(--glass); overflow:hidden;}
-details.alt summary{cursor:pointer; padding:15px 18px; font-size:.85rem; font-weight:800; list-style:none; display:flex; justify-content:space-between; align-items:center;}
-details.alt summary::-webkit-details-marker{display:none;}
-details.alt summary span{color:var(--txt-dim); font-weight:600; font-size:.78rem;}
-details.alt .body{padding:0 18px 18px; color:var(--txt-dim); font-size:.82rem; line-height:1.95;}
-details.alt .body a{color:var(--a1); word-break:break-all; text-decoration:none; border-bottom:1px dashed rgba(34,211,238,.4);}
-details.alt .body code{display:block; margin-top:8px; padding:11px 13px; border-radius:12px; direction:ltr; text-align:left;
-  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.72rem; color:#b9f3ff;
-  background:rgba(5,1,15,.75); border:1px solid var(--glass-brd); white-space:nowrap; overflow-x:auto;}
+details.alt { margin-block-start: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+details.alt summary {
+  cursor: pointer; padding: 13px 16px; font-size: .83rem; font-weight: 700;
+  list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+}
+details.alt summary::-webkit-details-marker { display: none; }
+details.alt summary span { color: var(--muted); font-weight: 500; font-size: .75rem; }
+details.alt .body { padding: 0 16px 16px; color: var(--muted); font-size: .8rem; line-height: 1.95; }
+details.alt .body a { word-break: break-all; }
+details.alt .body code {
+  display: block; margin-block-start: 7px; padding: 9px 12px; border-radius: 8px;
+  direction: ltr; text-align: left; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .7rem; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); white-space: nowrap; overflow-x: auto;
+}
 
-.preview{margin-top:14px; text-align:center;}
-.preview img{width:100%; max-width:330px; border-radius:22px; border:1px solid var(--glass-brd);
-  box-shadow:0 30px 70px -40px var(--glow2);}
-.preview small{display:block; margin-top:10px; color:var(--txt-dim); font-size:.74rem;}
+.preview { text-align: center; }
+.preview img {
+  width: 100%; max-width: 300px; border-radius: var(--radius-lg);
+  border: 1px solid var(--border); background: var(--surface);
+}
+.preview small { display: block; margin-block-start: 9px; color: var(--muted); font-size: .73rem; }
 
-footer{margin-top:38px; padding-top:20px; border-top:1px solid rgba(168,85,247,.16);
-  display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
-  color:var(--txt-dim); font-size:.76rem;}
-footer a{color:var(--a1); text-decoration:none;}
+footer {
+  margin-block-start: 36px; padding-block-start: 18px;
+  border-block-start: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: .74rem;
+}
+footer a { color: var(--muted); }
+footer a:hover { color: var(--accent); }
 
-.toast{position:fixed; bottom:26px; left:50%; transform:translate(-50%,80px); opacity:0;
-  padding:11px 20px; border-radius:999px; font-size:.8rem; font-weight:800; color:#04121a;
-  background:linear-gradient(90deg,var(--a1),var(--a2)); box-shadow:0 14px 30px -10px var(--glow2);
-  transition:transform .3s ease, opacity .3s ease; z-index:50; pointer-events:none;}
-.toast.show{transform:translate(-50%,0); opacity:1;}
+.toast {
+  position: fixed; inset-block-end: 26px; inset-inline-start: 50%;
+  transform: translate(-50%, 80px); opacity: 0;
+  padding: 10px 18px; border-radius: 999px; font-size: .78rem; font-weight: 700;
+  color: var(--accent-ink); background: var(--accent); z-index: 50; pointer-events: none;
+  transition: transform .3s ease, opacity .3s ease;
+}
+.toast.show { transform: translate(-50%, 0); opacity: 1; }
 
-@media (max-width:720px){
-  .hero{grid-template-columns:1fr; padding:22px 18px; text-align:center;}
-  .hero p{margin:0 auto;}
-  .meta{justify-content:center;}
-  .qr-card{order:-1; padding:14px 14px 10px;}
-  #qr{width:158px; height:158px;}
-  .grid{grid-template-columns:1fr;}
-  .brand small{display:none;}
+@media (max-width: 720px) {
+  .hero { grid-template-columns: 1fr; padding: 22px 18px; text-align: center; }
+  .hero p { margin-inline: auto; }
+  .meta { justify-content: center; }
+  .qr-card { order: -1; }
+  #qr { width: 150px; height: 150px; }
+  .grid, .features { grid-template-columns: 1fr; }
+  .brand small { display: none; }
+  .wrap { padding-block-start: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; scroll-behavior: auto !important; }
 }
 </style>
 </head>
@@ -187,7 +242,7 @@ footer a{color:var(--a1); text-decoration:none;}
       <img src="img/icon.png" alt="نُوا پلیر">
       <div>
         <h1>نُوا پلیر</h1>
-        <small>اکولایزر کیهانی ۵ لایه · کوک ۴۳۲ هرتز</small>
+        <small>پلیر آفلاین · نسخه ۲ «رصدخانه»</small>
       </div>
     </div>
     <span class="chip"><span class="dot"></span> نسخه __APP_VERSION_SHORT_FA__ · اندروید</span>
@@ -195,14 +250,14 @@ footer a{color:var(--a1); text-decoration:none;}
 
   <div class="hero">
     <div>
-      <div class="eyebrow">Nova Player · Android</div>
-      <h2>دانلود مستقیم <span>نسخه اندروید</span></h2>
-      <p>فایل APK امضاشده و آماده نصب. تمام قابلیت‌ها آفلاین کار می‌کند: سه آهنگ فضایی تولیدشده داخل اپ، کتابخانه آهنگ‌های گوشی، تنظیمات کوک و اکولایزر کیهانی.</p>
+      <div class="eyebrow">NOVA PLAYER · ANDROID</div>
+      <h2>موسیقی‌ات را <span>مرتب و آرام</span> گوش کن.</h2>
+      <p>کتابخانه پایدار، پلی‌لیست واقعی، صف پخش، مدیریت فایل و ویژوالایزر — همه آفلاین و بدون حساب کاربری. نسخه ۲ با طراحی تیره «رصدخانه» از نو ساخته شده است.</p>
       <div class="meta">
-        <span class="chip"><b>۰.۳</b> مگابایت</span>
+        <span class="chip"><b>۲.۰</b> نسخه</span>
         <span class="chip">اندروید <b>۷.۰+</b></span>
-        <span class="chip">نسخه <b>__APP_VERSION_SHORT_FA__</b></span>
-        <span class="chip">فایل <b>امضاشده</b></span>
+        <span class="chip">حجم <b>__APK_SIZE_MB_FA__</b> مگابایت</span>
+        <span class="chip">امضای <b>release</b></span>
       </div>
     </div>
     <div class="qr-card">
@@ -213,13 +268,23 @@ footer a{color:var(--a1); text-decoration:none;}
 
   <div class="action">
     <a class="btn-dl" id="dlBtn" href="NovaPlayer.apk" download="NovaPlayer-__APP_VERSION__.apk" rel="noopener">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/>
       </svg>
       <span class="txt">دانلود APK<small>نسخه __APP_VERSION_SHORT_FA__ · __APK_SIZE_MB_FA__ مگابایت</small></span>
     </a>
-    <div class="note">دانلود مستقیم از همین دامنه انجام می‌شود — <b>بدون واسطه و بدون ثبت‌نام</b>.</div>
-    <div class="note" style="color:#fbbf24">اگر نسخه ۱.۴ یا قدیمی‌تر را نصب کرده‌اید، به‌دلیل تغییر کلید امضا یک‌بار آن را حذف کنید؛ از نسخه ۱.۵ به بعد آپدیت‌ها بدون حذف نصب می‌شوند.</div>
+    <div class="note">دانلود مستقیم از همین دامنه — <b>بدون واسطه و بدون ثبت‌نام</b>.</div>
+    <div class="note warnline">اگر نسخه ۱٫۴ یا قدیمی‌تر را نصب کرده‌اید، یک‌بار آن را حذف کنید؛ از ۱٫۵ به بعد آپدیت‌ها بدون حذف نصب می‌شوند.</div>
+    <div class="alt-links">
+      <a class="btn-ghost" href="https://github.com/AliB11/nova-player/raw/main/installers/NovaPlayer-Setup-2.0.0.exe">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v12H3z"/><path d="M8 21h8M12 17v4"/></svg>
+        نسخه ویندوز (EXE)
+      </a>
+      <a class="btn-ghost" href="app/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/></svg>
+        اجرای نسخه وب
+      </a>
+    </div>
     <div id="prog" aria-live="polite">
       <div class="row"><span id="progLabel">در حال دانلود…</span><span id="progPct">۰٪</span></div>
       <div class="bar"><div class="fill" id="progFill"></div></div>
@@ -233,21 +298,21 @@ footer a{color:var(--a1); text-decoration:none;}
         <span class="n">۱</span>
         <div>
           <h4>فایل را دانلود کن</h4>
-          <p>روی گوشی دکمه بالا را بزن (یا کد QR را با دوربین اسکن کن). فایل در پوشه <b>Downloads</b> ذخیره می‌شود.</p>
+          <p>روی گوشی دکمه بالا را بزن (یا کد QR را اسکن کن). فایل در پوشه <b>Downloads</b> ذخیره می‌شود.</p>
         </div>
       </div>
       <div class="step">
         <span class="n">۲</span>
         <div>
           <h4>روی فایل APK بزن</h4>
-          <p>اندروید برای بار اول هشدار نصب از منبع ناشناس می‌دهد؛ گزینه <b>«مجوز تنظیمات» / Install anyway</b> را انتخاب و اجازه بده.</p>
+          <p>اندروید برای بار اول هشدار نصب از منبع ناشناس می‌دهد؛ گزینه <b>«Install anyway»</b> را انتخاب و اجازه بده.</p>
         </div>
       </div>
       <div class="step">
         <span class="n">۳</span>
         <div>
           <h4>اپ را باز کن</h4>
-          <p>دکمه پخش را لمس کن. برای آهنگ‌های خودت: <b>لیست پخش ← آهنگ‌های گوشی</b> و اجازه دسترسی به صدا را تأیید کن.</p>
+          <p>از <b>کتابخانه → اسکن گوشی</b> کتابخانه را بساز، یا از <b>فایل‌ها → افزودن فایل</b> موسیقی اضافه کن. برای آهنگ‌های گوشی اجازه دسترسی صدا را تأیید کن.</p>
         </div>
       </div>
     </div>
@@ -256,7 +321,29 @@ footer a{color:var(--a1); text-decoration:none;}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>
       </svg>
-      <p>اگر گوگل‌پلی پروتکت هنگام نصب هشدار داد، طبیعی است — این اپ خارج از استور توزیع می‌شود. برای نصب، <b>«Install anyway»</b> را بزن. فایل با امضای release و SHA-256 پایین یکسان است؛ می‌توانی صحت آن را بررسی کنی.</p>
+      <p>هشدار گوگل‌پلی پروتکت طبیعی است — این اپ خارج از استور توزیع می‌شود. فایل با امضای release و SHA-256 پایین یکسان است؛ می‌توانی صحت آن را بررسی کنی.</p>
+    </div>
+  </section>
+
+  <section>
+    <h3 class="t">در نسخه ۲</h3>
+    <div class="features">
+      <div class="feature">
+        <h4>کتابخانه و فایل پایدار</h4>
+        <p>فایل‌های وب بعد از بستن اپ می‌مانند؛ آلبوم/خواننده/پوشه، جستجو، انتخاب گروهی و افزودن کل پوشه.</p>
+      </div>
+      <div class="feature">
+        <h4>پلی‌لیست و صف واقعی</h4>
+        <p>ساخت، تغییر نام، جابه‌جایی آهنگ، کاور موزاییکی، «پخش بعدی» و صف مستقل با ذخیره در نشست.</p>
+      </div>
+      <div class="feature">
+        <h4>طراحی «رصدخانه»</h4>
+        <p>تم تیره آرام با لهجه کهربایی، تم روشن، هدف‌های لمسی ۴۴px، RTL و بدون شیشه/گرادیان تزئینی.</p>
+      </div>
+      <div class="feature">
+        <h4>ویژوالایزر در پلیر</h4>
+        <p>سه پریست «مدار»، «طیف» و «غبار» با کیفیت خودکار، حالت تمام‌صفحه و احترام به کاهش حرکت.</p>
+      </div>
     </div>
   </section>
 
@@ -295,7 +382,7 @@ footer a{color:var(--a1); text-decoration:none;}
         <p>اگر دامنه در شبکه تو باز نشد، همین فایل در مخزن گیت‌هاب هم هست:</p>
         <a href="https://github.com/AliB11/nova-player/blob/main/installers/NovaPlayer.apk" target="_blank" rel="noopener">github.com/AliB11/nova-player → installers/NovaPlayer.apk</a>
         <code>https://github.com/AliB11/nova-player/raw/main/installers/NovaPlayer.apk</code>
-        <p style="margin-top:10px">فایل از هر دو مسیر دقیقاً یکسان است (همان SHA-256).</p>
+        <p style="margin-block-start:9px">فایل از هر دو مسیر دقیقاً یکسان است (همان SHA-256).</p>
       </div>
     </details>
   </section>
@@ -303,14 +390,14 @@ footer a{color:var(--a1); text-decoration:none;}
   <section>
     <h3 class="t">پیش‌نمایش</h3>
     <div class="preview">
-      <img src="img/mobile.png" alt="اسکرین‌شات اپ نُوا پلیر روی موبایل" loading="lazy">
-      <small>اکولایزر کیهانی ۵ لایه — تم کوانتومی فیروزه‌ای</small>
+      <img src="img/mobile.png" alt="اسکرین‌شات نُوا پلیر ۲ روی موبایل" loading="lazy">
+      <small>نسخه ۲ — کتابخانه، صف پخش و پلیر پایین صفحه</small>
     </div>
   </section>
 
   <footer>
-    <span>© نُوا پلیر — MIT · ساخته‌شده با Web Audio و Canvas</span>
-    <span><a href="app/">اجرای نسخه وب پلیر ←</a> &nbsp;·&nbsp; <a href="https://github.com/AliB11/nova-player" target="_blank" rel="noopener">مخزن گیت‌هاب ←</a></span>
+    <span>© نُوا پلیر — MIT · Web Audio و Canvas</span>
+    <span><a href="app/">اجرای نسخه وب ←</a> &nbsp;·&nbsp; <a href="https://github.com/AliB11/nova-player" target="_blank" rel="noopener">مخزن گیت‌هاب ←</a></span>
   </footer>
 </div>
 
@@ -356,7 +443,7 @@ footer a{color:var(--a1); text-decoration:none;}
   document.querySelectorAll(".copy").forEach(function(el){
     el.addEventListener("click", function(){
       var text = el.getAttribute("data-copy");
-      function done(){ showToast("کپی شد ✓"); }
+      function done(){ showToast("کپی شد"); }
       function fallback(){
         var ta = document.createElement("textarea");
         ta.value = text;
@@ -441,7 +528,7 @@ footer a{color:var(--a1); text-decoration:none;}
       label.textContent = "دانلود کامل شد — در حال ذخیره…";
       saveBlob(x.response);
       setTimeout(function(){
-        label.textContent = "ذخیره شد ✓ در پوشه Downloads";
+        label.textContent = "ذخیره شد؛ در پوشه Downloads";
         setTimeout(function(){ prog.classList.remove("on"); }, 3500);
       }, 1200);
     };

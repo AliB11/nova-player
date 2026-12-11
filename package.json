@@ -1,11 +1,13 @@
 {
   "name": "nova-player-site",
   "private": true,
-  "version": "1.5.0",
+  "version": "2.0.0",
   "description": "صفحه دانلود + نسخه وب پلیر نُوا",
   "scripts": {
-    "build": "node build-download.mjs",
-    "serve": "node build-download.mjs && python3 -m http.server 8080 -d public"
+    "build:app": "node build-app.mjs",
+    "build": "node build-app.mjs && node build-download.mjs",
+    "check": "node design/check.mjs && node build-app.mjs --check && node --check src/js/00-core.js && node --check src/js/10-audio.js && node --check src/js/20-ui.js && node --check src/js/30-pages.js && node --check src/js/40-init.js",
+    "serve": "node build-app.mjs && node build-download.mjs && python3 -m http.server 8080 -d public"
   },
   "license": "MIT"
 }

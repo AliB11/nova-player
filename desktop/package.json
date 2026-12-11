@@ -1,7 +1,7 @@
 {
   "name": "nova-player-desktop",
   "productName": "Nova Player",
-  "version": "1.5.0",
+  "version": "2.0.0",
   "description": "Nova Player - Cosmic 5-layer audio visualizer music player",
   "main": "main.js",
   "author": "AliB11",
@@ -23,7 +23,8 @@
     "files": [
       "main.js",
       "index.html",
-      "icon.ico"
+      "icon.ico",
+      "static/**"
     ],
     "win": {
       "target": [

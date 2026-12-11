@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
         private const val WEB_HOST = "appassets.androidplatform.net"
         private const val WEB_ORIGIN = "https://$WEB_HOST"
         private const val ALBUM_ART_URI = "content://media/external/audio/albumart"
-        private const val ASSET_VERSION = "150" // با versionName همگام نگه داشته شود
+        private const val ASSET_VERSION = "200" // با versionName همگام نگه داشته شود
     }
 
 
@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
         }
 
         webView = WebView(this)
-        webView.setBackgroundColor(Color.parseColor("#05010f"))
+        webView.setBackgroundColor(Color.parseColor("#0b0d12"))
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true

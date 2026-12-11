@@ -1,0 +1,484 @@
+/* ============================================================================
+   Nova Player 2.0 — pages
+   ============================================================================ */
+
+function pageHead(title, sub, actions = '') {
+  return `<div class="page-head"><div class="page-head__text"><h1>${esc(title)}</h1>${sub ? `<p class="page-head__sub">${esc(sub)}</p>` : ''}</div>${actions ? `<div class="page-head__actions">${actions}</div>` : ''}</div>`;
+}
+function libraryStats() {
+  const all = libraryItems();
+  return {
+    all,
+    local: all.filter(i => i.type === 'local'),
+    device: all.filter(i => i.type === 'device'),
+    playlists: STORE.playlists,
+    missing: allMissingKeys()
+  };
+}
+function addFilesBtn(primary) {
+  return `<button class="btn ${primary ? 'btn--primary' : 'btn--secondary'}" type="button" data-action="add-files">${icon('plus')}افزودن فایل</button>`;
+}
+function scanBtn() {
+  if (!hasBridge('getAudioLibrary')) return '';
+  return `<button class="btn btn--secondary" type="button" data-action="scan-device">${icon('scan')}اسکن گوشی</button>`;
+}
+function songsList(items) {
+  if (!items.length) return '';
+  return `<div class="list">${items.map(it => rowHTML(it)).join('')}</div>`;
+}
+function groupBy(items, fn) {
+  const map = new Map();
+  for (const it of items) {
+    const k = fn(it);
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push(it);
+  }
+  return map;
+}
+function shuffleArray(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function playContext(shuffle) {
+  const keys = UI.contextKeys;
+  if (!keys.length) { toast('چیزی برای پخش نیست'); return; }
+  const list = shuffle ? shuffleArray(keys) : keys;
+  PLAYER.playKeys(list, list[0], UI.contextLabel || 'کتابخانه');
+}
+
+/* ------------------------------------------------------------------ home --- */
+function pageHome() {
+  const { all, local, device, item: cur } = { ...libraryStats(), item: PLAYER.item() };
+  const allSorted = sortItems(all);
+  extendContext(allSorted.map(i => i.key), 'کتابخانه');
+  const current = PLAYER.item();
+  const recent = all.slice().sort((a, b) => ((STORE.stats[b.key] || {}).last || 0) - ((STORE.stats[a.key] || {}).last || 0));
+  const recentItems = (recent.some(i => (STORE.stats[i.key] || {}).last) ? recent : allSorted)
+    .filter(i => !current || i.key !== current.key).slice(0, 6);
+  const favs = all.filter(i => STORE.favorites.includes(i.key)).slice(0, 6);
+  const subtitle = all.length ? `${fa(all.length)} آهنگ · ${fa(local.length)} فایل محلی${device.length ? ' · ' + fa(device.length) + ' آهنگ گوشی' : ''}` : 'هنوز آهنگی اضافه نشده';
+  const actions = `${addFilesBtn(false)}${scanBtn()}<button class="btn btn--primary" type="button" data-action="play-context" ${all.length ? '' : 'disabled'}>${icon('play', 'icon--solid')}پخش کتابخانه</button>`;
+  let html = pageHead('خانه', subtitle, actions);
+  if (!all.length) {
+    html += `<div class="surface">${emptyHTML('کتابخانه هنوز خالی است', 'فایل‌های صوتی را اضافه کن یا کتابخانه گوشی را اسکن کن. فایل‌های وب در حافظه اپ می‌مانند.', `${addFilesBtn(true)}${scanBtn()}<button class="btn btn--secondary" type="button" data-action="add-folder">افزودن پوشه</button>`)}</div>`;
+    return html;
+  }
+  if (current) {
+    html += `<section class="section"><div class="section-head"><h2>ادامه</h2><button class="section-head__action" type="button" data-action="now">صفحه پخش ›</button></div>${songsList([current])}</section>`;
+  }
+  if (recentItems.length) {
+    html += `<section class="section"><div class="section-head"><h2>اخیراً پخش‌شده</h2><a class="section-head__action" href="#/library/songs">همه آهنگ‌ها ›</a></div>${songsList(recentItems)}</section>`;
+  }
+  if (favs.length) {
+    html += `<section class="section"><div class="section-head"><h2>علاقه‌مندی‌ها</h2><a class="section-head__action" href="#/library/songs">همه ›</a></div>${songsList(favs)}</section>`;
+  }
+  if (STORE.playlists.length) {
+    html += `<section class="section"><div class="section-head"><h2>پلی‌لیست‌ها</h2><a class="section-head__action" href="#/playlists">مدیریت ›</a></div><div class="card-grid">${STORE.playlists.slice(0, 6).map(playlistCard).join('')}</div></section>`;
+  }
+  if (hasBridge() && (!hasBridge('hasAudioPermission') || !AndroidBridge.hasAudioPermission())) {
+    html += `<section class="section"><div class="callout callout--warning">${icon('alert')}<span>برای دیدن آهنگ‌های گوشی، دسترسی صدا لازم است.</span></div><div class="inline" style="margin-block-start:var(--space-2)"><button class="btn btn--primary" type="button" data-action="permission">اجازه می‌دهم</button><button class="btn btn--secondary" type="button" data-action="app-settings">تنظیمات اندروید</button></div></section>`;
+  }
+  return html;
+}
+
+/* --------------------------------------------------------------- library --- */
+function pageLibrary(tab) {
+  const allowed = ['songs', 'albums', 'artists', 'folders'];
+  if (!allowed.includes(tab)) tab = 'songs';
+  STORE.ui.libraryTab = tab; saveStore();
+  const all = sortItems(libraryItems());
+  const counts = libraryStats();
+  extendContext(all.map(i => i.key), 'کتابخانه');
+  const actions = `${addFilesBtn(false)}${scanBtn()}<button class="btn btn--secondary" type="button" data-action="select-mode">${icon('check')}${UI.selectMode ? 'پایان انتخاب' : 'انتخاب'}</button>`;
+  let html = pageHead('کتابخانه', `${fa(all.length)} آهنگ · ${fa(counts.playlists.length)} پلی‌لیست`, actions);
+  html += `<div class="tabs" role="tablist" aria-label="نمای کتابخانه">
+    ${[['songs', 'آهنگ‌ها'], ['albums', 'آلبوم‌ها'], ['artists', 'خواننده‌ها'], ['folders', 'پوشه‌ها']].map(([k, n]) => {
+      const c = k === 'songs' ? all.length : k === 'albums' ? new Set(all.map(i => albumKeyOf(i))).size : k === 'artists' ? new Set(all.map(i => i.artist || 'بدون خواننده')).size : new Set(all.map(i => i.folder || 'فایل‌های من')).size;
+      return `<a class="tab ${tab === k ? 'is-active' : ''}" href="#/library/${k}">${n}<span class="tab__count">${fa(c)}</span></a>`;
+    }).join('')}</div>`;
+  html += `<div class="toolbar"><label class="search-field" style="flex:1 1 240px;max-width:420px">${icon('search')}<input id="libSearch" type="search" placeholder="جستجو در کتابخانه…" aria-label="جستجو در کتابخانه"></label><div class="toolbar__spacer"></div>
+    <select class="select" id="sortSel" aria-label="مرتب‌سازی" style="max-width:190px">
+      ${[['title', 'نام'], ['artist', 'خواننده'], ['album', 'آلبوم'], ['duration', 'مدت'], ['recent', 'اخیر'], ['plays', 'پرتکرار'], ['added', 'افزودن']].map(([v, n]) => `<option value="${v}" ${STORE.ui.sort === v ? 'selected' : ''}>${n}</option>`).join('')}
+    </select></div>`;
+  html += selectionBar();
+  if (!all.length) {
+    html += `<div class="surface">${emptyHTML('کتابخانه خالی است', 'فایل‌ها را اضافه کن یا کتابخانه گوشی را اسکن کن.', `${addFilesBtn(true)}${scanBtn()}`)}</div>`;
+    UI.after = () => {
+      const s = $('libSearch'); if (s) s.addEventListener('keydown', e => { if (e.key === 'Enter' && s.value.trim()) navigate('search?q=' + encodeURIComponent(s.value.trim())); });
+    };
+    return html;
+  }
+  if (tab === 'songs') {
+    html += songsList(all);
+  } else if (tab === 'albums') {
+    const groups = groupBy(all, albumKeyOf);
+    html += `<div class="card-grid">${[...groups.values()].sort((a, b) => (a[0].album || '').localeCompare(b[0].album || '', 'fa')).map(g => albumCard(g[0], { count: g.length })).join('')}</div>`;
+  } else if (tab === 'artists') {
+    const groups = groupBy(all, i => i.artist || 'بدون خواننده');
+    html += `<div class="card-grid">${[...groups.values()].sort((a, b) => (a[0].artist || '').localeCompare(b[0].artist || '', 'fa')).map(g => {
+      const name = g[0].artist || 'بدون خواننده';
+      return `<a class="album-card" href="#/artist/${encodeURIComponent(name)}"><span class="album-card__art artist-art">${artHTML(g[0], 'cover')}</span><span class="album-card__title">${esc(name)}</span><span class="album-card__meta">${fa(g.length)} آهنگ</span></a>`;
+    }).join('')}</div>`;
+  } else {
+    const groups = groupBy(all, i => i.folder || 'فایل‌های من');
+    html += `<div class="list">${[...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fa')).map(([folder, items]) => `<a class="row" href="#/folder/${encodeURIComponent(folder)}" data-link><span class="row__art">${icon('folder')}</span><span class="row__body"><span class="row__title">${esc(folder)}</span><span class="row__meta">${fa(items.length)} آهنگ</span></span><span class="row__duration">›</span></a>`).join('')}</div>`;
+  }
+  UI.after = () => {
+    const s = $('libSearch');
+    if (s) s.addEventListener('keydown', e => { if (e.key === 'Enter' && s.value.trim()) navigate('search?q=' + encodeURIComponent(s.value.trim())); });
+    const sort = $('sortSel');
+    if (sort) sort.addEventListener('change', () => { STORE.ui.sort = sort.value; saveStore(); render(); });
+  };
+  return html;
+}
+
+function albumsFor(key) {
+  const i = String(key).lastIndexOf('|');
+  const album = i >= 0 ? key.slice(0, i) : key;
+  const artist = i >= 0 ? key.slice(i + 1) : '';
+  return libraryItems().filter(it => (it.album || 'بدون آلبوم') === album && (it.artist || 'بدون خواننده') === artist);
+}
+function pageAlbum(key) {
+  const items = albumsFor(key);
+  if (!items.length) return pageHead('آلبوم', '') + `<div class="surface">${emptyHTML('آلبوم پیدا نشد', 'شاید آهنگ‌های آن حذف شده‌اند.', `<a class="btn btn--secondary" href="#/library/albums">بازگشت</a>`)}</div>`;
+  const first = items[0];
+  const sorted = sortItems(items);
+  extendContext(sorted.map(i => i.key), first.album || 'آلبوم');
+  const actions = `<button class="btn btn--primary" type="button" data-action="play-context">${icon('play', 'icon--solid')}پخش</button><button class="btn btn--secondary" type="button" data-action="shuffle-context">${icon('shuffle')}تصادفی</button>`;
+  return `<button class="btn btn--secondary" type="button" data-action="back" style="margin-block-end:var(--space-4)">${icon('chevron')}بازگشت</button>
+    <div class="hero"><div class="hero__art">${artHTML(first, 'cover')}</div><div><div class="hero__eyebrow">آلبوم</div><h1>${esc(first.album || 'بدون آلبوم')}</h1><div class="hero__meta">${esc(first.artist || 'بدون خواننده')} · ${fa(sorted.length)} آهنگ</div><div class="hero__actions">${actions}</div></div></div>
+    ${songsList(sorted)}`;
+}
+function pageArtist(key) {
+  const artist = key;
+  const items = libraryItems().filter(it => (it.artist || 'بدون خواننده') === artist);
+  if (!items.length) return pageHead('خواننده', '') + `<div class="surface">${emptyHTML('خواننده پیدا نشد', 'شاید آهنگ‌های آن حذف شده‌اند.', `<a class="btn btn--secondary" href="#/library/artists">بازگشت</a>`)}</div>`;
+  const sorted = sortItems(items);
+  extendContext(sorted.map(i => i.key), artist || 'خواننده');
+  return `<button class="btn btn--secondary" type="button" data-action="back" style="margin-block-end:var(--space-4)">${icon('chevron')}بازگشت</button>
+    <div class="hero"><div class="hero__art artist-art">${artHTML(sorted[0], 'cover')}</div><div><div class="hero__eyebrow">خواننده</div><h1>${esc(artist || 'بدون خواننده')}</h1><div class="hero__meta">${fa(sorted.length)} آهنگ</div><div class="hero__actions"><button class="btn btn--primary" type="button" data-action="play-context">${icon('play', 'icon--solid')}پخش</button><button class="btn btn--secondary" type="button" data-action="shuffle-context">${icon('shuffle')}تصادفی</button></div></div></div>
+    ${songsList(sorted)}`;
+}
+function pageFolder(path) {
+  const items = libraryItems().filter(it => (it.folder || 'فایل‌های من') === path);
+  if (!items.length) return pageHead('پوشه', '') + `<div class="surface">${emptyHTML('پوشه خالی است', 'آهنگی در این پوشه نیست.', `<a class="btn btn--secondary" href="#/library/folders">بازگشت</a>`)}</div>`;
+  const sorted = sortItems(items);
+  extendContext(sorted.map(i => i.key), path);
+  return `<button class="btn btn--secondary" type="button" data-action="back" style="margin-block-end:var(--space-4)">${icon('chevron')}بازگشت</button>
+    <div class="hero"><div class="hero__art">${icon('folder')}</div><div><div class="hero__eyebrow">پوشه</div><h1>${esc(path)}</h1><div class="hero__meta">${fa(sorted.length)} آهنگ</div><div class="hero__actions"><button class="btn btn--primary" type="button" data-action="play-context">${icon('play', 'icon--solid')}پخش</button><button class="btn btn--secondary" type="button" data-action="shuffle-context">${icon('shuffle')}تصادفی</button></div></div></div>
+    ${songsList(sorted)}`;
+}
+
+/* ------------------------------------------------------------- playlists --- */
+function pagePlaylists() {
+  const actions = `<button class="btn btn--primary" type="button" data-action="new-playlist">${icon('plus')}پلی‌لیست جدید</button>`;
+  let html = pageHead('پلی‌لیست‌ها', `${fa(STORE.playlists.length)} پلی‌لیست`, actions);
+  if (!STORE.playlists.length) return html + `<div class="surface">${emptyHTML('هنوز پلی‌لیستی نساخته‌ای', 'از آهنگ‌های کتابخانه پلی‌لیست بساز و آن‌ها را به ترتیب دلخواه بچین.', `<button class="btn btn--primary" type="button" data-action="new-playlist">پلی‌لیست جدید</button>`)}</div>`;
+  return html + `<div class="card-grid">${STORE.playlists.map(playlistCard).join('')}</div>`;
+}
+function pagePlaylist(id) {
+  const pl = STORE.playlists.find(p => p.id === id);
+  if (!pl) return pageHead('پلی‌لیست', '') + `<div class="surface">${emptyHTML('پلی‌لیست پیدا نشد', 'ممکن است حذف شده باشد.', `<a class="btn btn--secondary" href="#/playlists">همه پلی‌لیست‌ها</a>`)}</div>`;
+  UI.currentPlaylistId = pl.id;
+  const items = pl.keys.map(k => MAP.get(k)).filter(Boolean);
+  const missing = missingPlaylistKeys(pl);
+  extendContext(items.map(i => i.key), pl.name);
+  const actions = `<button class="btn btn--primary" type="button" data-action="play-context" ${items.length ? '' : 'disabled'}>${icon('play', 'icon--solid')}پخش</button><button class="btn btn--secondary" type="button" data-action="shuffle-context" ${items.length ? '' : 'disabled'}>${icon('shuffle')}تصادفی</button><button class="btn btn--secondary" type="button" data-action="add-songs" data-pl="${esc(pl.id)}">${icon('plus')}افزودن آهنگ</button><button class="btn btn--secondary" type="button" data-action="edit-playlist" data-pl="${esc(pl.id)}">${icon('edit')}ویرایش</button><button class="icon-btn" type="button" data-action="playlist-menu" data-pl="${esc(pl.id)}" aria-label="گزینه‌های پلی‌لیست">${icon('more')}</button>`;
+  let html = `<button class="btn btn--secondary" type="button" data-action="back" style="margin-block-end:var(--space-4)">${icon('chevron')}همه پلی‌لیست‌ها</button>
+    <div class="hero"><div class="hero__art">${playlistMosaic(pl)}</div><div><div class="hero__eyebrow">پلی‌لیست</div><h1>${esc(pl.name)}</h1><div class="hero__meta">${fa(pl.keys.length)} آهنگ${missing.length ? ' · ' + fa(missing.length) + ' در دسترس نیست' : ''} · ${fmt(playlistDur(pl))}</div><div class="hero__actions">${actions}</div></div></div>`;
+  if (missing.length) {
+    html += `<div class="callout callout--warning" style="margin-block-end:var(--space-3)">${icon('alert')}<span>${fa(missing.length)} آهنگ از حافظه پاک یا جابه‌جا شده‌اند. می‌توانی آن‌ها را از پلی‌لیست حذف کنی.</span><button class="btn btn--danger" type="button" data-action="repair-missing" data-pl="${esc(pl.id)}">حذف گمشده‌ها</button></div>`;
+  }
+  if (!items.length && !missing.length) {
+    html += `<div class="surface">${emptyHTML('این پلی‌لیست خالی است', 'از کتابخانه آهنگ اضافه کن یا همین حالا پلی‌لیست را با آهنگ‌های کتابخانه بساز.', `<button class="btn btn--primary" type="button" data-action="add-songs" data-pl="${esc(pl.id)}">افزودن آهنگ</button>`)}</div>`;
+  }
+  if (UI.editPlaylist) {
+    html += `<div class="surface" style="padding:var(--space-3) var(--space-4);margin-block-end:var(--space-3)"><div class="inline inline--between"><span class="chip chip--accent">حالت ویرایش · جابه‌جایی با کشیدن یا دکمه‌ها</span><button class="btn btn--primary" type="button" data-action="edit-done">پایان ویرایش</button></div></div>`;
+    html += `<div class="list">${items.map((it, idx) => `<div class="row row--edit" data-pl-key="${esc(it.key)}" draggable="true">
+      <span class="drag-handle">${icon('drag')}</span><span class="row__art">${artHTML(it, 'cover')}</span>
+      <span class="row__body"><span class="row__title">${esc(it.name)}</span><span class="row__meta">${esc(it.artist || '')}</span></span>
+      <span class="inline"><button class="icon-btn" type="button" data-action="pl-move" data-key="${esc(it.key)}" data-dir="-1" aria-label="بالا">${icon('chevron')}</button><button class="icon-btn" type="button" data-action="pl-move" data-key="${esc(it.key)}" data-dir="1" aria-label="پایین" style="transform:rotate(180deg)">${icon('chevron')}</button><button class="icon-btn" type="button" data-action="remove-from-playlist" data-pl="${esc(pl.id)}" data-key="${esc(it.key)}" aria-label="حذف از پلی‌لیست">${icon('close')}</button></span></div>`).join('')}</div>`;
+    UI.after = () => {
+      let dragKey = null;
+      document.querySelectorAll('[data-pl-key]').forEach(row => {
+        row.addEventListener('dragstart', () => { dragKey = row.dataset.plKey; row.classList.add('is-selected'); });
+        row.addEventListener('dragend', () => { dragKey = null; row.classList.remove('is-selected'); });
+        row.addEventListener('dragover', e => e.preventDefault());
+        row.addEventListener('drop', e => {
+          e.preventDefault();
+          const target = row.dataset.plKey;
+          if (!dragKey || dragKey === target) return;
+          const from = pl.keys.indexOf(dragKey), to = pl.keys.indexOf(target);
+          if (from < 0 || to < 0) return;
+          pl.keys.splice(to, 0, pl.keys.splice(from, 1)[0]);
+          pl.updatedAt = Date.now(); saveStore(); render();
+        });
+      });
+    };
+  } else {
+    html += songsList(items);
+    if (missing.length) {
+      html += `<div class="list" style="margin-block-start:var(--space-3)">${missing.map(k => `<div class="row"><span class="row__art">${icon('alert')}</span><span class="row__body"><span class="row__title">آهنگ در دسترس نیست</span><span class="row__meta">${esc(k)}</span></span><button class="btn btn--secondary" type="button" data-action="remove-missing-key" data-pl="${esc(pl.id)}" data-key="${esc(k)}">حذف از پلی‌لیست</button></div>`).join('')}</div>`;
+    }
+  }
+  return html;
+}
+function addSongsDialog(pl) {
+  const all = sortItems(libraryItems());
+  const body = all.length ? `<div class="search-field" style="margin-block-end:var(--space-3)">${icon('search')}<input id="addSongSearch" type="search" placeholder="جستجو…" aria-label="جستجو در آهنگ‌ها"></div>
+    <div class="list" id="addSongList" style="max-height:50dvh;overflow:auto">${all.map(it => { const inPl = pl.keys.includes(it.key); return `<label class="row row--select"><input class="row__checkbox" type="checkbox" value="${esc(it.key)}" ${inPl ? 'checked disabled' : ''}><span class="row__art">${artHTML(it, 'cover')}</span><span class="row__body"><span class="row__title">${esc(it.name)}</span><span class="row__meta">${esc(it.artist || '')}${inPl ? ' · در پلی‌لیست' : ''}</span></span></label>`; }).join('')}</div>` : emptyHTML('کتابخانه خالی است', 'اول آهنگ اضافه کن.');
+  openDialog('افزودن آهنگ به «' + pl.name + '»', body, `<button class="btn btn--secondary" type="button" data-close>انصراف</button><button class="btn btn--primary" type="button" id="addSongsOk">افزودن</button>`);
+  const search = $('addSongSearch');
+  if (search) search.addEventListener('input', () => {
+    const q = norm(search.value);
+    document.querySelectorAll('#addSongList .row').forEach(row => {
+      row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+  });
+  $('addSongsOk').addEventListener('click', () => {
+    const checked = [...document.querySelectorAll('#addSongList input:checked')].map(i => i.value);
+    let n = 0;
+    for (const k of checked) { if (MAP.has(k) && !pl.keys.includes(k)) { pl.keys.push(k); n++; } }
+    pl.updatedAt = Date.now(); saveStore(); closeDialog(); render();
+    toast(n ? fa(n) + ' آهنگ اضافه شد' : 'آهنگی انتخاب نشد');
+  });
+}
+
+/* ----------------------------------------------------------------- files --- */
+function pageFiles() {
+  const s = libraryStats();
+  const hidden = (STORE.hidden || []).length;
+  extendContext(s.all.map(i => i.key), 'کتابخانه');
+  const actions = `${addFilesBtn(false)}<button class="btn btn--secondary" type="button" data-action="add-folder">گردآوری پوشه</button>${scanBtn()}`;
+  let html = pageHead('فایل‌ها', 'منابع صدا، فضای ذخیره‌سازی و سلامت کتابخانه', actions);
+  html += `<div class="stat-strip" style="margin-block-end:var(--space-6)">
+    <div class="stat"><div class="stat__value">${fa(s.all.length)}</div><div class="stat__label">آهنگ در دسترس</div></div>
+    <div class="stat"><div class="stat__value">${fa(s.local.length)}</div><div class="stat__label">فایل محلی</div></div>
+    <div class="stat"><div class="stat__value">${fa(s.device.length)}</div><div class="stat__label">آهنگ گوشی</div></div>
+    <div class="stat"><div class="stat__value" id="storageStat">—</div><div class="stat__label">فضای استفاده‌شده</div></div>
+    <div class="stat"><div class="stat__value">${fa(s.missing.length)}</div><div class="stat__label">آهنگ گم‌شده</div></div>
+  </div>`;
+  html += `<section class="section" style="margin-block-start:0"><div class="section-head"><h2>منابع</h2></div><div class="list">
+    <div class="row"><span class="row__art">${icon('folder')}</span><span class="row__body"><span class="row__title">فایل‌های این دستگاه</span><span class="row__meta">${fa(s.local.length)} فایل · در حافظه پایدار اپ</span></span><button class="btn btn--secondary" type="button" data-action="add-files">افزودن</button></div>
+    <div class="row"><span class="row__art">${icon('scan')}</span><span class="row__body"><span class="row__title">کتابخانه گوشی</span><span class="row__meta">${hasBridge() ? (hasBridge('hasAudioPermission') && AndroidBridge.hasAudioPermission() ? fa(s.device.length) + ' آهنگ · دسترسی فعال' : 'دسترسی صدا لازم است') : 'فقط در اپ اندروید'}</span></span>${hasBridge() ? `<button class="btn btn--secondary" type="button" data-action="scan-device">اسکن</button>` : ''}</div>
+  </div></section>`;
+  if (s.missing.length) {
+    html += `<section class="section"><div class="section-head"><h2>سلامت کتابخانه</h2><button class="btn btn--secondary" type="button" data-action="repair-missing">بررسی گم‌شده‌ها</button></div><div class="callout callout--warning">${icon('alert')}<span>${fa(s.missing.length)} کلید در پلی‌لیست‌ها به آهنگی اشاره می‌کند که در دسترس نیست. می‌توانی آن‌ها را از پلی‌لیست حذف کنی یا فایل را دوباره اضافه کنی.</span></div></section>`;
+  }
+  html += `<section class="section"><div class="section-head"><h2>پشتیبان و انتقال</h2></div><div class="settings-card">
+    <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">پشتیبان‌گیری از تنظیمات و پلی‌لیست‌ها</div><div class="setting-row__hint">JSON · فایل‌های صوتی شامل نمی‌شوند</div></div><div class="setting-row__control"><button class="btn btn--secondary" type="button" data-action="export-backup">خروجی</button><button class="btn btn--secondary" type="button" data-action="import-backup">ورود</button></div></div>
+    <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">ورود M3U</div><div class="setting-row__hint">پلی‌لیست را از پلیر دیگری بیاور</div></div><div class="setting-row__control"><button class="btn btn--secondary" type="button" data-action="import-m3u">انتخاب فایل</button></div></div>
+    <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">آهنگ‌های پنهان‌شده</div><div class="setting-row__hint">${fa(hidden)} آهنگ پنهان است</div></div><div class="setting-row__control"><button class="btn btn--secondary" type="button" data-action="reset-hidden">بازنشانی</button></div></div>
+  </div></section>`;
+  UI.after = async () => {
+    const info = await storageInfo();
+    const el = $('storageStat');
+    if (el) el.textContent = bytesFmt(info.usage);
+  };
+  return html;
+}
+
+/* ---------------------------------------------------------------- search --- */
+function pageSearch(q) {
+  const query = q.trim();
+  const actions = '';
+  let html = pageHead('جستجو', 'در آهنگ‌ها، آلبوم‌ها، خواننده‌ها و پلی‌لیست‌ها', actions);
+  html += `<form class="search-field" data-search-form style="max-width:640px;margin-block-end:var(--space-5)">${icon('search')}<input id="searchInput" type="search" value="${esc(query)}" placeholder="نام آهنگ، خواننده یا آلبوم…" aria-label="جستجو"></form>`;
+  if (!query) {
+    if (STORE.ui.recentSearches.length) {
+      html += `<section class="section"><div class="section-head"><h2>جستجوهای اخیر</h2></div><div class="inline">${STORE.ui.recentSearches.map(s => `<button class="chip chip--accent" type="button" data-search-chip="${esc(s)}">${esc(s)}</button>`).join('')}</div></section>`;
+    } else {
+      html += `<div class="surface">${emptyHTML('چه چیزی را جستجو می‌کنی؟', 'نام آهنگ، خواننده، آلبوم یا پلی‌لیست را بنویس.', '')}</div>`;
+    }
+    UI.after = () => { const i = $('searchInput'); if (i) i.focus(); };
+    return html;
+  }
+  const nq = norm(query);
+  const songs = sortItems(libraryItems().filter(it => norm(`${it.name} ${it.artist} ${it.album} ${it.folder}`).includes(nq)));
+  const albums = [...groupBy(songs.length ? songs : libraryItems(), albumKeyOf).values()].filter(g => norm(`${g[0].album} ${g[0].artist}`).includes(nq));
+  const artists = [...new Set((songs.length ? songs : libraryItems()).filter(i => norm(i.artist || '').includes(nq)).map(i => i.artist || 'بدون خواننده'))];
+  const pls = STORE.playlists.filter(p => norm(p.name).includes(nq));
+  extendContext(songs.map(i => i.key), 'نتایج جستجو');
+  UI.after = () => { const i = $('searchInput'); if (i) i.focus(); };
+  if (!songs.length && !albums.length && !artists.length && !pls.length) {
+    return html + `<div class="surface">${emptyHTML('چیزی پیدا نشد', 'عبارت دیگری را امتحان کن.', `<button class="btn btn--secondary" type="button" data-search-chip="">پاک کردن</button>`)}</div>`;
+  }
+  html += `<div class="stack stack--lg">`;
+  if (songs.length) html += `<section><div class="section-head"><h2>آهنگ‌ها</h2><span class="meta muted">${fa(songs.length)}</span></div>${songsList(songs.slice(0, 60))}</section>`;
+  if (albums.length) html += `<section><div class="section-head"><h2>آلبوم‌ها</h2></div><div class="card-grid">${albums.slice(0, 12).map(g => albumCard(g[0], { count: g.length })).join('')}</div></section>`;
+  if (artists.length) html += `<section><div class="section-head"><h2>خواننده‌ها</h2></div><div class="inline">${artists.slice(0, 20).map(a => `<a class="chip chip--accent" href="#/artist/${encodeURIComponent(a)}">${esc(a)}</a>`).join('')}</div></section>`;
+  if (pls.length) html += `<section><div class="section-head"><h2>پلی‌لیست‌ها</h2></div><div class="card-grid">${pls.map(playlistCard).join('')}</div></section>`;
+  html += `</div>`;
+  return html;
+}
+
+/* ------------------------------------------------------------------- now --- */
+function pageNow() {
+  const it = PLAYER.item();
+  if (!it) return pageHead('در حال پخش', '') + `<div class="surface">${emptyHTML('چیزی در حال پخش نیست', 'از کتابخانه یا پلی‌لیست یک آهنگ انتخاب کن.', `<a class="btn btn--primary" href="#/library/songs">رفتن به کتابخانه</a>`)}</div>`;
+  const fav = STORE.favorites.includes(it.key);
+  const html = `<div class="inline inline--between" style="margin-block-end:var(--space-5)">
+      <button class="icon-btn" type="button" data-action="back" aria-label="بازگشت">${icon('chevron')}</button>
+      <span class="chip">پخش از: ${esc(PLAYER.context || 'کتابخانه')}</span>
+      <button class="icon-btn" type="button" data-menu="${esc(it.key)}" aria-label="گزینه‌ها">${icon('more')}</button>
+    </div>
+    <div class="now-playing">
+      <div class="now-playing__art">${artHTML(it, 'cover')}</div>
+      <div><h1 class="now-playing__title">${esc(it.name)}</h1><div class="now-playing__meta">${esc(it.artist || '')}${it.album ? ' · ' + esc(it.album) : ''}</div></div>
+      <div class="now-playing__seek">
+        <input class="seek" id="npSeek" type="range" min="0" max="1000" step="1" value="0" aria-label="موقعیت پخش">
+        <div class="now-playing__times"><span class="machine" id="npCur">۰:۰۰</span><span class="machine" id="npDur">۰:۰۰</span></div>
+      </div>
+      <div class="player__controls">
+        <button class="transport-btn" id="npShuffle" type="button" aria-label="پخش تصادفی">${icon('shuffle')}</button>
+        <button class="transport-btn" id="npPrev" type="button" aria-label="قبلی">${icon('prev', 'icon--solid')}</button>
+        <button class="play-btn" id="npPlay" type="button" aria-label="پخش">${icon('play', 'icon--solid')}</button>
+        <button class="transport-btn" id="npNext" type="button" aria-label="بعدی">${icon('next', 'icon--solid')}</button>
+        <button class="transport-btn" id="npRepeat" type="button" aria-label="تکرار">${icon('repeat')}</button>
+      </div>
+      <canvas class="mini-viz" id="miniViz" aria-hidden="true"></canvas>
+      <div class="now-playing__tools">
+        <button class="icon-btn ${fav ? 'is-favorite' : ''}" id="npFav" type="button" aria-label="علاقه‌مندی">${icon('heart')}</button>
+        <button class="icon-btn" type="button" data-action="queue" aria-label="صف">${icon('queue')}</button>
+        <button class="icon-btn" type="button" data-action="lyrics" aria-label="متن ترانه">${icon('lyrics')}</button>
+        <button class="icon-btn" type="button" data-action="visuals" aria-label="تماشا">${icon('visuals')}</button>
+      </div>
+    </div>`;
+  UI.after = () => {
+    const seek = $('npSeek');
+    if (seek) {
+      seek.addEventListener('pointerdown', () => { UI.seekDragging = true; });
+      seek.addEventListener('input', () => { UI.seekPreview = (Number(seek.value) / 1000) * PLAYER.dur(); $('npCur').textContent = fmt(UI.seekPreview); });
+      const commit = () => { UI.seekDragging = false; PLAYER.seek((Number(seek.value) / 1000) * PLAYER.dur()); updatePlayerUI(); };
+      seek.addEventListener('change', commit);
+      seek.addEventListener('pointerup', commit);
+    }
+    $('npPlay').addEventListener('click', () => PLAYER.toggle());
+    $('npPrev').addEventListener('click', () => PLAYER.prev());
+    $('npNext').addEventListener('click', () => PLAYER.next(false));
+    $('npShuffle').addEventListener('click', () => PLAYER.toggleShuffle());
+    $('npRepeat').addEventListener('click', () => PLAYER.cycleRepeat());
+    $('npFav').addEventListener('click', () => PLAYER.favorite());
+    const mini = $('miniViz');
+    if (mini) currentCleanup = startCanvas(mini, '', true);
+  };
+  return html;
+}
+
+/* ----------------------------------------------------------------- queue --- */
+function pageQueue() {
+  if (!PLAYER.queue.length) return pageHead('صف پخش', '') + `<div class="surface">${emptyHTML('صف خالی است', 'از کتابخانه «پخش بعدی» یا «افزودن به صف» را انتخاب کن.', `<a class="btn btn--primary" href="#/library/songs">رفتن به کتابخانه</a>`)}</div>`;
+  const current = PLAYER.queue[PLAYER.qIndex];
+  const up = PLAYER.queue.slice(PLAYER.qIndex + 1);
+  let html = pageHead('صف پخش', `پخش از «${PLAYER.context || 'کتابخانه'}» · ${fa(PLAYER.queue.length)} آهنگ`, `<button class="btn btn--secondary" type="button" data-action="save-queue">${icon('playlist')}ذخیره به‌عنوان پلی‌لیست</button><button class="btn btn--danger" type="button" data-action="clear-queue">پاک کردن صف</button>`);
+  html += `<div class="queue-stack"><section class="section" style="margin-block-start:0"><div class="section-head"><h2>در حال پخش</h2></div><div class="list">${current ? `<div class="queue-row is-current"><span class="queue-row__index">${icon('volume')}</span><span class="queue-row__body"><span class="queue-row__title">${esc(MAP.get(current)?.name || '—')}</span><span class="queue-row__meta">${esc(MAP.get(current)?.artist || '')}</span></span><span class="queue-row__index machine">${fmt(itemContentDur(MAP.get(current)))}</span></div>` : ''}</div></section>`;
+  if (up.length) {
+    html += `<section class="section"><div class="section-head"><h2>بعدی</h2><span class="meta muted">${fa(up.length)} آهنگ</span></div><div class="list" id="queueList">${up.map((k, n) => {
+      const it = MAP.get(k);
+      return `<div class="queue-row" data-qindex="${PLAYER.qIndex + 1 + n}" draggable="true">
+        <span class="drag-handle">${icon('drag')}</span>
+        <span class="queue-row__body"><span class="queue-row__title">${esc(it.name)}</span><span class="queue-row__meta">${esc(it.artist || '')}</span></span>
+        <button class="icon-btn" type="button" data-action="queue-remove" data-index="${PLAYER.qIndex + 1 + n}" aria-label="حذف از صف">${icon('close')}</button></div>`;
+    }).join('')}</div></section>`;
+  }
+  html += `</div>`;
+  UI.after = () => {
+    let dragIndex = null;
+    document.querySelectorAll('[data-qindex]').forEach(row => {
+      row.addEventListener('dragstart', () => { dragIndex = Number(row.dataset.qindex); row.classList.add('is-selected'); });
+      row.addEventListener('dragend', () => { dragIndex = null; row.classList.remove('is-selected'); });
+      row.addEventListener('dragover', e => e.preventDefault());
+      row.addEventListener('drop', e => {
+        e.preventDefault();
+        const to = Number(row.dataset.qindex);
+        if (dragIndex == null || dragIndex === to) return;
+        PLAYER.queueMove(dragIndex, to);
+      });
+    });
+  };
+  return html;
+}
+
+/* -------------------------------------------------------------- settings --- */
+function settingRow(label, hint, control) {
+  return `<div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">${label}</div>${hint ? `<div class="setting-row__hint">${hint}</div>` : ''}</div><div class="setting-row__control">${control}</div></div>`;
+}
+function pageSettings() {
+  const hz = STORE.settings.hz;
+  const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+  const xfs = [0, 2, 5, 10];
+  let html = pageHead('تنظیمات', 'صدا، ظاهر، کتابخانه و داده‌ها');
+  html += `<section class="settings-section"><h2>پخش</h2><div class="settings-card">
+    ${settingRow('کوک موسیقی', `${fa(hz)} هرتز · کوک فعلی`, `<div class="segmented">${[432, 440, 528].map(v => `<button class="segmented__item ${hz === v ? 'is-active' : ''}" type="button" data-theme-set-hz="${v}">${fa(v)}</button>`).join('')}</div><input class="input" id="hzCustom" type="number" min="400" max="560" value="${hz}" style="width:86px" aria-label="کوک سفارشی">`)}
+    ${settingRow('سرعت پخش', `${fa(String(STORE.speed).replace('.', '٫'))}× · همراه با کوک`, `<div class="segmented">${speeds.map(v => `<button class="segmented__item ${STORE.speed === v ? 'is-active' : ''}" type="button" data-speed="${v}">${fa(String(v).replace('.', '٫'))}×</button>`).join('')}</div>`)}
+    ${settingRow('کراس‌فید', 'محو شدن پایان قطعه', `<div class="segmented">${xfs.map(v => `<button class="segmented__item ${STORE.crossfade === v ? 'is-active' : ''}" type="button" data-xf="${v}">${v ? fa(v) + ' ثانیه' : 'خاموش'}</button>`).join('')}</div>`)}
+    ${settingRow('تایمر خواب', SLEEP.mode === 'track' ? 'پایان قطعه جاری' : SLEEP.mode ? fa(SLEEP.mode) + ' دقیقه' : 'خاموش', `<div class="segmented">${[0, 10, 30, 60].map(v => `<button class="segmented__item ${String(SLEEP.mode || 0) === String(v) ? 'is-active' : ''}" type="button" data-sleep="${v}">${v ? fa(v) + ' دقیقه' : 'خاموش'}</button>`).join('')}<button class="segmented__item ${SLEEP.mode === 'track' ? 'is-active' : ''}" type="button" data-sleep="track">پایان قطعه</button></div>`)}
+    ${settingRow('صفحه روشن بماند', 'در اندروید هنگام پخش', `<label class="switch"><input type="checkbox" id="wakeToggle" ${STORE.wakeLock !== false ? 'checked' : ''}><span class="switch__label">فعال</span></label>`)}
+  </div></section>`;
+  html += `<section class="settings-section"><h2>صدا</h2><div class="settings-card">
+    ${settingRow('اکولایزر ۵ باند', `پریست: ${STORE.eq.preset}`, `<div class="inline">${['flat', 'bass', 'vocal', 'rock', 'pop', 'jazz', 'classical', 'electronic', 'treble', 'custom'].map(p => `<button class="segmented__item ${STORE.eq.preset === p ? 'is-active' : ''}" type="button" data-eq="${p}">${({ flat: 'تخت', bass: 'بیس', vocal: 'آواز', rock: 'راک', pop: 'پاپ', jazz: 'جاز', classical: 'کلاسیک', electronic: 'الکترونیک', treble: 'تریبل', custom: 'سفارشی' })[p]}</button>`).join('')}</div>`)}
+    <div class="setting-row setting-row--stack"><div class="setting-row__text"><div class="setting-row__label">باندها</div><div class="setting-row__hint">۱۰۰ · ۲۵۰ · ۱k · ۴k · ۸k</div></div>
+      <div class="eq-grid" style="width:100%">${EQ_FREQS.map((f, i) => `<div class="eq-band"><span class="eq-val">${STORE.eq.gains[i] > 0 ? '+' : ''}${fa(STORE.eq.gains[i])}</span><input type="range" min="-12" max="12" step="1" value="${STORE.eq.gains[i]}" data-eq-band="${i}" aria-label="باند ${f} هرتز"><span>${f >= 1000 ? fa(f / 1000) + 'k' : fa(f)}</span></div>`).join('')}</div>
+    </div>
+    ${settingRow('تقویت بیس', 'لرزش و گرمای بیشتر', `<label class="switch"><input type="checkbox" id="bassToggle" ${STORE.bass ? 'checked' : ''}><span class="switch__label">فعال</span></label>`)}
+    ${settingRow('صدا', `${fa(Math.round(STORE.volume * 100))}٪`, `<input class="volume" id="setVol" type="range" min="0" max="1" step="0.01" value="${STORE.volume}" aria-label="صدا"><button class="btn btn--secondary" type="button" data-action="mute">${STORE.muted ? 'وصل صدا' : 'بی‌صدا'}</button>`)}
+  </div></section>`;
+  html += `<section class="settings-section"><h2>ظاهر</h2><div class="settings-card">
+    ${settingRow('تم', 'تیره پیش‌فرض · روشن هم موجود است', `<div class="segmented">${[['dark', 'تیره'], ['light', 'روشن'], ['system', 'سیستم']].map(([v, n]) => `<button class="segmented__item ${STORE.settings.theme === v ? 'is-active' : ''}" type="button" data-theme-set="${v}">${n}</button>`).join('')}</div>`)}
+    ${settingRow('کیفیت نمایش', 'ویژوالایزر و انیمیشن', `<div class="segmented">${[['low', 'سبک'], ['med', 'متوسط'], ['high', 'زیبا']].map(([v, n]) => `<button class="segmented__item ${STORE.settings.quality === v ? 'is-active' : ''}" type="button" data-quality="${v}">${n}</button>`).join('')}</div>`)}
+  </div></section>`;
+  html += `<section class="settings-section"><h2>کتابخانه</h2><div class="settings-card">
+    ${settingRow('افزودن فایل', 'MP3 · WAV · OGG · M4A · FLAC', `<button class="btn btn--secondary" type="button" data-action="add-files">افزودن</button>`)}
+    ${settingRow('کتابخانه گوشی', hasBridge() ? 'MediaStore اندروید' : 'فقط در اندروید', hasBridge() ? `<button class="btn btn--secondary" type="button" data-action="scan-device">اسکن</button>` : '—')}
+    ${settingRow('آهنگ‌های پنهان‌شده', `${fa((STORE.hidden || []).length)} آهنگ پنهان`, `<button class="btn btn--secondary" type="button" data-action="reset-hidden">بازنشانی</button>`)}
+    ${settingRow('فضای ذخیره‌سازی', 'فایل‌های محلی در IndexedDB', `<span class="meta muted" id="storageStat">—</span>`)}
+  </div></section>`;
+  html += `<section class="settings-section"><h2>داده‌ها</h2><div class="settings-card">
+    ${settingRow('پشتیبان‌گیری', 'JSON · بدون فایل صوتی', `<button class="btn btn--secondary" type="button" data-action="export-backup">خروجی</button><button class="btn btn--secondary" type="button" data-action="import-backup">ورود</button>`)}
+    ${settingRow('M3U', 'ورود پلی‌لیست از پلیرهای دیگر', `<button class="btn btn--secondary" type="button" data-action="import-m3u">ورود</button>`)}
+  </div></section>`;
+  html += `<p class="meta muted" style="text-align:center;margin-block-start:var(--space-8)">نُوا پلیر ${fa(APP_VER)} · ساخته‌شده با Web Audio API و Canvas</p>`;
+  UI.after = async () => {
+    const hzInput = $('hzCustom');
+    if (hzInput) hzInput.addEventListener('change', () => { const v = Number(hzInput.value); if (v >= 400 && v <= 560) setHz(v); else { toast('مقدار بین ۴۰۰ تا ۵۶۰ هرتز باشد'); hzInput.value = STORE.settings.hz; } });
+    document.querySelectorAll('[data-eq-band]').forEach(inp => inp.addEventListener('input', () => {
+      const i = Number(inp.dataset.eqBand);
+      STORE.eq.gains[i] = Number(inp.value); STORE.eq.preset = 'custom';
+      saveStore(); AE.init(); AE.setEQ(STORE.eq.gains);
+      const val = inp.parentElement.querySelector('.eq-val'); if (val) val.textContent = (STORE.eq.gains[i] > 0 ? '+' : '') + fa(STORE.eq.gains[i]);
+    }));
+    const bass = $('bassToggle'); if (bass) bass.addEventListener('change', () => setBass(bass.checked));
+    const wake = $('wakeToggle'); if (wake) wake.addEventListener('change', () => { STORE.wakeLock = wake.checked; saveStore(); updateWakeLock(); });
+    const vol = $('setVol'); if (vol) vol.addEventListener('input', () => { STORE.volume = Number(vol.value); STORE.muted = false; saveStore(); AE.init(); AE.setVol(STORE.volume); updatePlayerUI(); });
+    const info = await storageInfo(); const el = $('storageStat'); if (el) el.textContent = bytesFmt(info.usage);
+  };
+  return html;
+}
+
+/* ---------------------------------------------------------------- lyrics --- */
+function pageLyrics() {
+  const it = PLAYER.item();
+  if (!it) return pageHead('متن ترانه', '') + `<div class="surface">${emptyHTML('چیزی در حال پخش نیست', 'اول یک آهنگ را پخش کن.', `<a class="btn btn--primary" href="#/library/songs">رفتن به کتابخانه</a>`)}</div>`;
+  if (LYRICS.key !== it.key) { LYRICS.lines = []; LYRICS.key = it.key; LYRICS.source = ''; }
+  return `<div class="inline inline--between" style="margin-block-end:var(--space-4)"><button class="btn btn--secondary" type="button" data-action="back">${icon('chevron')}بازگشت</button><span class="chip">${esc(LYRICS.source || 'متن ترانه')}</span></div>
+    ${pageHead(it.name, it.artist || '')}<div class="mini-lyrics">${lyricsHTML()}</div>`;
+}
+
+/* --------------------------------------------------------------- visuals --- */
+function pageVisuals() {
+  const it = PLAYER.item();
+  const name = it ? it.name : 'بدون قطعه';
+  let html = `<h1 class="visually-hidden">تماشا</h1><div class="inline inline--between" style="margin-block-end:var(--space-4)">
+    <button class="icon-btn" type="button" data-action="back" aria-label="بازگشت">${icon('chevron')}</button>
+    <span class="chip">${esc(name)}</span>
+    <div class="segmented">${[['orbit', 'مدار'], ['spectrum', 'طیف'], ['dust', 'غبار']].map(([v, n]) => `<button class="segmented__item ${UI.vizPreset === v ? 'is-active' : ''}" type="button" data-viz="${v}">${n}</button>`).join('')}</div>
+  </div>
+  <div class="visuals-stage"><canvas id="vizCanvas" aria-hidden="true"></canvas></div>
+  <p class="meta muted" style="text-align:center;margin-block-start:var(--space-3)">${it ? 'ویژوالایزر با موسیقی در حال پخش زنده است' : 'برای دیدن ویژوالایزر زنده، یک آهنگ پخش کن'}</p>`;
+  UI.after = () => {
+    const c = $('vizCanvas');
+    if (c) currentCleanup = startCanvas(c, UI.vizPreset, false);
+  };
+  return html;
+}

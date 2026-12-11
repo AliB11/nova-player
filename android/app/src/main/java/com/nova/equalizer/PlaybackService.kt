@@ -110,7 +110,7 @@ class PlaybackService : Service() {
             .setContentTitle(title)
             .setContentText(if (artist.isNotEmpty()) artist else "نُوا پلیر")
             .setSmallIcon(android.R.drawable.ic_media_play)
-            .setColor(Color.parseColor("#a855f7"))
+            .setColor(Color.parseColor("#e8a33d"))
             .setContentIntent(contentIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

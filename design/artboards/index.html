@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova 2.0 — artboards</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../kit.css">
+<style>
+/* Artboard scaffolding only. Screens below compose design/kit.css. */
+.icon { width: var(--icon-lg); height: var(--icon-lg); fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.icon--solid { fill: currentColor; stroke: none; }
+body { background: var(--color-bg-deep); }
+.artboard { max-width: 1500px; margin: 0 auto; padding: var(--space-6); }
+.artboard-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-6); flex-wrap: wrap; margin-block-end: var(--space-6); }
+.artboard-title { font-size: var(--text-display); font-weight: var(--weight-bold); line-height: var(--leading-title); }
+.artboard-sub { color: var(--color-text-secondary); font-size: var(--text-body); }
+.artboard-controls { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.artboard-note { color: var(--color-text-muted); font-size: var(--text-meta); }
+.screen-block { margin-block: var(--space-10); }
+.screen-label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-block-end: var(--space-3); }
+.screen-label h2 { font-size: var(--text-title-sm); font-weight: var(--weight-semibold); }
+.screen-label span { color: var(--color-text-muted); font-size: var(--text-meta); }
+.screen-frame { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-bg); box-shadow: var(--shadow-2); }
+.screen-frame > .app-shell { height: 800px; }
+.phone-row { display: flex; gap: var(--space-6); align-items: flex-start; flex-wrap: wrap; }
+.phone { width: 390px; height: 820px; overflow: hidden; border: 1px solid var(--color-border); border-radius: 28px; background: var(--color-bg); box-shadow: var(--shadow-2); }
+.phone .app-shell { height: 100%; }
+.phone .sidebar { display: none; }
+.phone .app-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.phone .topbar { grid-column: 1; grid-row: 1; padding: var(--space-2) var(--space-4); }
+.phone .topbar__brand { display: flex; }
+.phone .main { grid-column: 1; grid-row: 2; }
+.phone .player-bar { grid-row: 3; }
+.phone .bottom-nav { display: grid; grid-row: 4; }
+.phone .page { padding: var(--space-4) var(--space-4) calc(var(--player-height) + var(--space-8)); }
+.phone .player { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+.phone .player__center, .phone .player__extras { display: none; }
+.phone .player__title { font-size: var(--text-body); }
+.phone--now .player-bar, .phone--now .bottom-nav { display: none; }
+.phone--now .main { grid-row: 2 / 5; }
+.artboard .cover { width: 100%; height: 100%; }
+.artboard .album-card__art > .cover { width: 100%; height: 100%; }
+.mosaic { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; width: 100%; height: 100%; gap: 1px; background: var(--color-bg); }
+.mosaic svg { width: 100%; height: 100%; }
+.stat-strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.stat { padding: var(--space-4); }
+.stat + .stat { border-inline-start: 1px solid var(--color-divider); }
+.stat__value { font-size: var(--text-title-sm); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+.stat__label { color: var(--color-text-muted); font-size: var(--text-meta); }
+.visuals-stage { position: relative; min-height: 520px; overflow: hidden; border-radius: var(--radius-lg); background: var(--color-bg-deep); border: 1px solid var(--color-border); display: grid; place-items: center; }
+.visuals-stage svg { width: min(78%, 560px); height: auto; }
+.visuals-toolbar { position: absolute; inset-block-end: var(--space-4); inset-inline: 0; display: flex; justify-content: center; gap: var(--space-2); }
+.queue-stack { max-width: 620px; margin-inline: auto; }
+.section-demo { margin-block-start: var(--space-8); }
+.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); }
+.gallery .surface { padding: var(--space-4); }
+.artboard-toolbar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.artboard-toolbar .is-active { background: var(--color-surface-raised); color: var(--color-text); }
+.mini-lyrics { max-width: 560px; margin-inline: auto; }
+@media (max-width: 720px) { .artboard { padding: var(--space-3); } .phone { width: 100%; height: 780px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><path d="M5 4h3v16H5zM10.5 4h3v16h-3zM16 5l3 15"/></symbol>
+  <symbol id="i-playlist" viewBox="0 0 24 24"><path d="M4 6h10M4 12h10M4 18h6"/><circle cx="18" cy="16" r="2.5"/><path d="M20.5 16V8l-5 1"/></symbol>
+  <symbol id="i-files" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h8M16 7h4M4 17h4M12 17h8"/><circle cx="14" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.2-4.2"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" style="fill:currentColor;stroke:none"/><circle cx="12" cy="12" r="1.2" style="fill:currentColor;stroke:none"/><circle cx="19" cy="12" r="1.2" style="fill:currentColor;stroke:none"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5l10 7-10 7zM17 5h2v14h-2z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 5 8 12l10 7zM5 5h2v14H5z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7h3l3.5 10H14M4 17h3l3.5-10H14"/><path d="m15 5 3 2-3 2M15 15l3 2-3 2"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M5 10V8a4 4 0 0 1 4-4h10l-3-3M19 14v2a4 4 0 0 1-4 4H5l3 3"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.3-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.7-7 9-7 9Z"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h12M4 11h12M4 16h8"/><path d="M18 9v9"/><circle cx="18" cy="19" r="2"/></symbol>
+  <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4 5h16M4 10h12M4 15h16M4 20h9"/></symbol>
+  <symbol id="i-visuals" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/><circle cx="12" cy="12" r="2.2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-drag" viewBox="0 0 24 24"><circle cx="9" cy="7" r="1.1" style="fill:currentColor;stroke:none"/><circle cx="15" cy="7" r="1.1" style="fill:currentColor;stroke:none"/><circle cx="9" cy="12" r="1.1" style="fill:currentColor;stroke:none"/><circle cx="15" cy="12" r="1.1" style="fill:currentColor;stroke:none"/><circle cx="9" cy="17" r="1.1" style="fill:currentColor;stroke:none"/><circle cx="15" cy="17" r="1.1" style="fill:currentColor;stroke:none"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 7h16M6 12h12M9 17h6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/><path d="M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16z"/><path d="m14 6 4 4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.2A8.5 8.5 0 0 1 8.8 4 8.5 8.5 0 1 0 20 15.2Z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/></symbol>
+  <symbol id="i-artist" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3.5 19h17z"/><path d="M12 9v4M12 16h.01"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></symbol>
+  <symbol id="cover-a" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1e2a3a"/><circle cx="66" cy="34" r="22" fill="#e8a33d"/><path d="M0 72c22-18 45-18 100 8v20H0z" fill="#0f1620"/><circle cx="30" cy="26" r="2" fill="#f4f6fa"/><circle cx="42" cy="15" r="1.2" fill="#f4f6fa"/></symbol>
+  <symbol id="cover-b" viewBox="0 0 100 100"><rect width="100" height="100" fill="#2a1e1a"/><path d="M12 82 50 18l38 64z" fill="#e07a5f"/><path d="M30 82 50 48l20 34z" fill="#f2cc8f"/><circle cx="72" cy="26" r="9" fill="#f4f6fa" opacity=".7"/></symbol>
+  <symbol id="cover-c" viewBox="0 0 100 100"><rect width="100" height="100" fill="#122a26"/><circle cx="50" cy="50" r="30" fill="none" stroke="#5ad39a" stroke-width="3"/><circle cx="50" cy="50" r="18" fill="none" stroke="#f2cc8f" stroke-width="2"/><circle cx="50" cy="50" r="5" fill="#f2cc8f"/><path d="M0 50h100M50 0v100" stroke="#5ad39a" stroke-width="1" opacity=".35"/></symbol>
+  <symbol id="cover-d" viewBox="0 0 100 100"><rect width="100" height="100" fill="#241b33"/><path d="M20 80 50 20l30 60z" fill="#a78bfa"/><path d="M28 80 50 38l22 42z" fill="#f0abfc" opacity=".7"/><circle cx="18" cy="22" r="2" fill="#f4f6fa"/></symbol>
+  <symbol id="cover-e" viewBox="0 0 100 100"><rect width="100" height="100" fill="#2a2414"/><circle cx="50" cy="50" r="26" fill="none" stroke="#ebc35a" stroke-width="2"/><circle cx="50" cy="50" r="16" fill="none" stroke="#f4f6fa" stroke-width="1" opacity=".5"/><path d="M50 20v60M20 50h60" stroke="#ebc35a" stroke-width="1" opacity=".5"/></symbol>
+  <symbol id="cover-f" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1a2029"/><path d="M10 70 50 40l40 30v20H10z" fill="#7faeff" opacity=".65"/><path d="M10 50 50 20l40 30" fill="none" stroke="#f4f6fa" stroke-width="1.2" opacity=".65"/><circle cx="30" cy="24" r="2" fill="#f4f6fa"/></symbol>
+</svg>
+
+<div class="artboard">
+  <header class="artboard-head">
+    <div>
+      <div class="artboard-note">Nova Player · design gate · 2026-12-11</div>
+      <h1 class="artboard-title">رصدخانه</h1>
+      <p class="artboard-sub">آرام، مات، جلد آلبوم‌محور. یک لهجه کهربایی برای اقدام؛ رنگ از محتوا می‌آید.</p>
+    </div>
+    <div class="artboard-controls">
+      <div class="segmented" role="group" aria-label="تم آرت‌بورد">
+        <button class="segmented__item is-active" type="button" data-theme-set="dark">تیره</button>
+        <button class="segmented__item" type="button" data-theme-set="light">روشن</button>
+      </div>
+      <span class="artboard-note">۳۹۰ / ۷۶۸ / ۱۴۴۰</span>
+    </div>
+  </header>
+
+  <section class="screen-block">
+    <div class="screen-label"><h2>شل و صفحه خانه</h2><span>دسکتاپ · سایدبار + نوار پخش پایین</span></div>
+    <div class="screen-frame">
+      <div class="app-shell" id="desktop-shell">
+        <aside class="sidebar">
+          <div class="sidebar__brand">
+            <a class="brand" href="#" data-go="home" aria-label="خانه">
+              <span class="brand__mark"><svg class="icon" viewBox="0 0 64 64"><use href="#i-visuals"/></svg></span>
+              <span class="brand__name"><span class="brand__title">نُوا</span><span class="brand__subtitle">پلیر رصدخانه</span></span>
+            </a>
+          </div>
+          <nav class="sidebar__nav" aria-label="اصلی">
+            <button class="nav-item is-active" type="button" data-go="home" data-nav="home"><svg class="icon" viewBox="0 0 24 24"><use href="#i-home"/></svg>خانه</button>
+            <button class="nav-item" type="button" data-go="library" data-nav="library"><svg class="icon" viewBox="0 0 24 24"><use href="#i-library"/></svg>کتابخانه</button>
+            <button class="nav-item" type="button" data-go="playlists" data-nav="playlists"><svg class="icon" viewBox="0 0 24 24"><use href="#i-playlist"/></svg>پلی‌لیست‌ها</button>
+            <button class="nav-item" type="button" data-go="files" data-nav="files"><svg class="icon" viewBox="0 0 24 24"><use href="#i-files"/></svg>فایل‌ها</button>
+          </nav>
+          <div class="sidebar__section">
+            <div class="sidebar__label">پلی‌لیست‌های شما</div>
+            <button class="nav-item" type="button" data-go="playlist"><svg class="icon" viewBox="0 0 24 24"><use href="#i-disc"/></svg>شب‌های آرام<span class="nav-item__count">۱۸</span></button>
+            <button class="nav-item" type="button" data-go="playlist"><svg class="icon" viewBox="0 0 24 24"><use href="#i-disc"/></svg>جاده شمال<span class="nav-item__count">۲۴</span></button>
+          </div>
+          <div class="sidebar__spacer"></div>
+          <div class="sidebar__footer">
+            <button class="nav-item" type="button" data-go="settings" data-nav="settings"><svg class="icon" viewBox="0 0 24 24"><use href="#i-settings"/></svg>تنظیمات</button>
+          </div>
+        </aside>
+
+        <header class="topbar">
+          <div class="topbar__brand">
+            <a class="brand" href="#" data-go="home" aria-label="خانه">
+              <span class="brand__mark"><svg class="icon" viewBox="0 0 32 32"><use href="#i-visuals"/></svg></span>
+              <span class="brand__title">نُوا</span>
+            </a>
+          </div>
+          <div class="topbar__search"><div class="search-field"><svg class="icon" viewBox="0 0 24 24"><use href="#i-search"/></svg><input type="search" placeholder="جستجو در آهنگ‌ها، آلبوم‌ها و پلی‌لیست‌ها…" aria-label="جستجوی سراسری"></div></div>
+          <div class="topbar__actions">
+            <button class="icon-btn topbar__search-btn" type="button" aria-label="جستجو" data-go="search"><svg class="icon" viewBox="0 0 24 24"><use href="#i-search"/></svg></button>
+            <button class="icon-btn" type="button" aria-label="تغییر تم" data-theme-toggle><svg class="icon" viewBox="0 0 24 24"><use href="#i-moon"/></svg></button>
+            <button class="icon-btn" type="button" aria-label="بیشتر"><svg class="icon" viewBox="0 0 24 24"><use href="#i-more"/></svg></button>
+          </div>
+        </header>
+
+        <main class="main scroll-area" id="desktop-main">
+          <section class="page" data-view="home">
+            <div class="page-head">
+              <div class="page-head__text">
+                <h1>خانه</h1>
+                <p class="page-head__sub">۸۴۵ آهنگ در کتابخانه · ۲۳ فایل محلی</p>
+              </div>
+              <div class="page-head__actions">
+                <button class="btn btn--secondary" type="button" data-go="files"><svg class="icon" viewBox="0 0 24 24"><use href="#i-plus"/></svg>افزودن فایل</button>
+                <button class="btn btn--primary" type="button" data-go="library"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-play"/></svg>پخش کتابخانه</button>
+              </div>
+            </div>
+
+            <section class="section">
+              <div class="section-head"><h2>اخیراً پخش‌شده</h2><a class="section-head__action" href="#" data-go="library">همه آهنگ‌ها ›</a></div>
+              <div class="card-grid">
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art"><svg class="cover" viewBox="0 0 100 100" aria-hidden="true"><use href="#cover-a"/></svg></span><span class="album-card__title">رصد</span><span class="album-card__meta">آرمین راد · ۱۲ آهنگ</span></a>
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art"><svg class="cover" viewBox="0 0 100 100" aria-hidden="true"><use href="#cover-b"/></svg></span><span class="album-card__title">آینه</span><span class="album-card__meta">سارا وثوق · ۹ آهنگ</span></a>
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art"><svg class="cover" viewBox="0 0 100 100" aria-hidden="true"><use href="#cover-c"/></svg></span><span class="album-card__title">افق</span><span class="album-card__meta">نیکا · ۱۱ آهنگ</span></a>
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art"><svg class="cover" viewBox="0 0 100 100" aria-hidden="true"><use href="#cover-f"/></svg></span><span class="album-card__title">شهر خالی</span><span class="album-card__meta">کاوه · ۸ آهنگ</span></a>
+              </div>
+            </section>
+
+            <section class="section">
+              <div class="section-head"><h2>برای ادامه</h2></div>
+              <div class="list">
+                <div class="row">
+                  <span class="row__art"><svg class="cover" viewBox="0 0 100 100" aria-hidden="true"><use href="#cover-d"/></svg></span>
+                  <span class="row__body"><span class="row__title">پرواز</span><span class="row__meta">آرمین راد · رصد</span></span>
+                  <span class="row__playing" aria-label="در حال پخش"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-play"/></svg></span>
+                  <span class="row__duration">۳:۲۱</span>
+                </div>
+                <div class="row">
+                  <span class="row__art"><svg class="cover" viewBox="0 0 100 100" aria-hidden="true"><use href="#cover-e"/></svg></span>
+                  <span class="row__body"><span class="row__title">شب‌های تهران</span><span class="row__meta">آرمین راد · رصد</span></span>
+                  <button class="icon-btn" type="button" aria-label="علاقه‌مندی"><svg class="icon" viewBox="0 0 24 24"><use href="#i-heart"/></svg></button>
+                  <span class="row__duration">۳:۴۲</span>
+                </div>
+                <div class="row">
+                  <span class="row__art"><svg class="cover" viewBox="0 0 100 100" aria-hidden="true"><use href="#cover-c"/></svg></span>
+                  <span class="row__body"><span class="row__title">دریا</span><span class="row__meta">نیکا · افق</span></span>
+                  <button class="icon-btn" type="button" aria-label="گزینه‌ها"><svg class="icon" viewBox="0 0 24 24"><use href="#i-more"/></svg></button>
+                  <span class="row__duration">۲:۵۸</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="section">
+              <div class="section-head"><h2>پلی‌لیست‌های شما</h2><a class="section-head__action" href="#" data-go="playlists">مدیریت ›</a></div>
+              <div class="card-grid">
+                <a class="album-card" href="#" data-go="playlist"><span class="album-card__art"><span class="mosaic"><svg viewBox="0 0 100 100"><use href="#cover-a"/></svg><svg viewBox="0 0 100 100"><use href="#cover-b"/></svg><svg viewBox="0 0 100 100"><use href="#cover-c"/></svg><svg viewBox="0 0 100 100"><use href="#cover-f"/></svg></span></span><span class="album-card__title">شب‌های آرام</span><span class="album-card__meta">۱۸ آهنگ · ۱ ساعت و ۱۲ دقیقه</span></a>
+                <a class="album-card" href="#" data-go="playlist"><span class="album-card__art"><span class="mosaic"><svg viewBox="0 0 100 100"><use href="#cover-d"/></svg><svg viewBox="0 0 100 100"><use href="#cover-e"/></svg><svg viewBox="0 0 100 100"><use href="#cover-b"/></svg><svg viewBox="0 0 100 100"><use href="#cover-a"/></svg></span></span><span class="album-card__title">جاده شمال</span><span class="album-card__meta">۲۴ آهنگ · ۱ ساعت و ۳۸ دقیقه</span></a>
+              </div>
+            </section>
+
+            <section class="section">
+              <div class="section-head"><h2>Nova Originals</h2><span class="chip chip--accent">ساخته‌شده در اپ</span></div>
+              <div class="list">
+                <div class="row"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-d"/></svg></span><span class="row__body"><span class="row__title">موج کوانتومی</span><span class="row__meta">نُوا · سینتی‌سایزر داخلی</span></span><span class="row__duration">۱۳۴:۲۴</span></div>
+                <div class="row"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-a"/></svg></span><span class="row__body"><span class="row__title">دروازه ستارگان</span><span class="row__meta">نُوا · سینتی‌سایزر داخلی</span></span><span class="row__duration">۱۲۴:۱۸</span></div>
+                <div class="row"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-c"/></svg></span><span class="row__body"><span class="row__title">گردباد بنفش</span><span class="row__meta">نُوا · سینتی‌سایزر داخلی</span></span><span class="row__duration">۱۴۶:۰۸</span></div>
+              </div>
+            </section>
+          </section>
+
+          <section class="page" data-view="library" hidden>
+            <div class="page-head">
+              <div class="page-head__text"><h1>کتابخانه</h1><p class="page-head__sub">۸۴۵ آهنگ · ۶۲ آلبوم · ۳۱ خواننده</p></div>
+              <div class="page-head__actions"><button class="btn btn--secondary" type="button" data-go="files"><svg class="icon" viewBox="0 0 24 24"><use href="#i-plus"/></svg>افزودن</button><button class="btn btn--primary" type="button"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-shuffle"/></svg>پخش تصادفی</button></div>
+            </div>
+            <div class="tabs" role="tablist" aria-label="نمای کتابخانه">
+              <button class="tab is-active" type="button" data-lib="songs">آهنگ‌ها <span class="tab__count">۸۴۵</span></button>
+              <button class="tab" type="button" data-lib="albums">آلبوم‌ها <span class="tab__count">۶۲</span></button>
+              <button class="tab" type="button" data-lib="artists">خواننده‌ها <span class="tab__count">۳۱</span></button>
+              <button class="tab" type="button" data-lib="folders">پوشه‌ها <span class="tab__count">۱۲</span></button>
+            </div>
+            <div class="toolbar" style="margin-block-start:var(--space-3)">
+              <div class="search-field"><svg class="icon" viewBox="0 0 24 24"><use href="#i-search"/></svg><input type="search" placeholder="جستجو در کتابخانه…" aria-label="جستجو در کتابخانه"></div>
+              <div class="toolbar__spacer"></div>
+              <button class="btn btn--secondary" type="button"><svg class="icon" viewBox="0 0 24 24"><use href="#i-sort"/></svg>مرتب‌سازی</button>
+              <button class="btn btn--secondary" type="button" data-go="select"><svg class="icon" viewBox="0 0 24 24"><use href="#i-check"/></svg>انتخاب</button>
+            </div>
+
+            <div data-libview="songs">
+              <div class="list">
+                <div class="row is-current"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-d"/></svg></span><span class="row__body"><span class="row__title">پرواز</span><span class="row__meta">آرمین راد · رصد</span></span><span class="row__playing"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-pause"/></svg></span><span class="row__duration">۳:۲۱</span></div>
+                <div class="row"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-e"/></svg></span><span class="row__body"><span class="row__title">شب‌های تهران</span><span class="row__meta">آرمین راد · رصد</span></span><button class="icon-btn" type="button" aria-label="علاقه‌مندی"><svg class="icon" viewBox="0 0 24 24"><use href="#i-heart"/></svg></button><span class="row__duration">۳:۴۲</span></div>
+                <div class="row"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-b"/></svg></span><span class="row__body"><span class="row__title">مهتاب</span><span class="row__meta">سارا وثوق · آینه</span></span><button class="icon-btn" type="button" aria-label="گزینه‌ها"><svg class="icon" viewBox="0 0 24 24"><use href="#i-more"/></svg></button><span class="row__duration">۳:۰۵</span></div>
+                <div class="row"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-f"/></svg></span><span class="row__body"><span class="row__title">خیابان خالی</span><span class="row__meta">کاوه · شهر خالی</span></span><button class="icon-btn" type="button" aria-label="گزینه‌ها"><svg class="icon" viewBox="0 0 24 24"><use href="#i-more"/></svg></button><span class="row__duration">۴:۳۳</span></div>
+                <div class="row"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-c"/></svg></span><span class="row__body"><span class="row__title">دریا</span><span class="row__meta">نیکا · افق</span></span><button class="icon-btn" type="button" aria-label="گزینه‌ها"><svg class="icon" viewBox="0 0 24 24"><use href="#i-more"/></svg></button><span class="row__duration">۲:۵۸</span></div>
+                <div class="row"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-a"/></svg></span><span class="row__body"><span class="row__title">باران بنفش</span><span class="row__meta">نُوا · Nova Originals</span></span><button class="icon-btn" type="button" aria-label="گزینه‌ها"><svg class="icon" viewBox="0 0 24 24"><use href="#i-more"/></svg></button><span class="row__duration">۴:۱۸</span></div>
+              </div>
+            </div>
+
+            <div data-libview="albums" hidden>
+              <div class="card-grid">
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-a"/></svg></span><span class="album-card__title">رصد</span><span class="album-card__meta">آرمین راد · ۱۲ آهنگ</span></a>
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-b"/></svg></span><span class="album-card__title">آینه</span><span class="album-card__meta">سارا وثوق · ۹ آهنگ</span></a>
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-c"/></svg></span><span class="album-card__title">افق</span><span class="album-card__meta">نیکا · ۱۱ آهنگ</span></a>
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-f"/></svg></span><span class="album-card__title">شهر خالی</span><span class="album-card__meta">کاوه · ۸ آهنگ</span></a>
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-d"/></svg></span><span class="album-card__title">Nova Originals</span><span class="album-card__meta">نُوا · ۳ آهنگ</span></a>
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-e"/></svg></span><span class="album-card__title">جاده شمال</span><span class="album-card__meta">گردآوری شما · ۲۴ آهنگ</span></a>
+              </div>
+            </div>
+
+            <div data-libview="artists" hidden>
+              <div class="card-grid">
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art artist-art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-a"/></svg></span><span class="album-card__title">آرمین راد</span><span class="album-card__meta">۲ آلبوم · ۲۱ آهنگ</span></a>
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art artist-art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-b"/></svg></span><span class="album-card__title">سارا وثوق</span><span class="album-card__meta">۱ آلبوم · ۹ آهنگ</span></a>
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art artist-art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-c"/></svg></span><span class="album-card__title">نیکا</span><span class="album-card__meta">۲ آلبوم · ۱۷ آهنگ</span></a>
+                <a class="album-card" href="#" data-go="album"><span class="album-card__art artist-art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-f"/></svg></span><span class="album-card__title">کاوه</span><span class="album-card__meta">۱ آلبوم · ۸ آهنگ</span></a>
+              </div>
+            </div>
+
+            <div data-libview="folders" hidden>
+              <div class="list">
+                <button class="row" type="button"><span class="row__art"><svg class="icon" viewBox="0 0 24 24"><use href="#i-folder"/></svg></span><span class="row__body"><span class="row__title">Music</span><span class="row__meta">۳۲۰ آهنگ · ۴ پوشه</span></span><span class="row__duration">›</span></button>
+                <button class="row" type="button"><span class="row__art"><svg class="icon" viewBox="0 0 24 24"><use href="#i-folder"/></svg></span><span class="row__body"><span class="row__title">Music/آلبوم‌های فارسی</span><span class="row__meta">۱۸۴ آهنگ</span></span><span class="row__duration">›</span></button>
+                <button class="row" type="button"><span class="row__art"><svg class="icon" viewBox="0 0 24 24"><use href="#i-folder"/></svg></span><span class="row__body"><span class="row__title">Music/Electronica</span><span class="row__meta">۹۶ آهنگ</span></span><span class="row__duration">›</span></button>
+              </div>
+            </div>
+          </section>
+
+          <section class="page" data-view="select" hidden>
+            <div class="page-head"><div class="page-head__text"><h1>انتخاب آهنگ‌ها</h1><p class="page-head__sub">۲ آهنگ انتخاب شده · برای اقدام گروهی</p></div><div class="page-head__actions"><button class="btn btn--secondary" type="button" data-go="library">انصراف</button><button class="btn btn--primary" type="button"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-play"/></svg>پخش انتخاب‌ها</button></div></div>
+            <div class="surface" style="padding:var(--space-3) var(--space-4);margin-block-end:var(--space-4)"><div class="inline inline--between"><span class="chip chip--accent">۲ انتخاب</span><div class="inline"><button class="btn btn--secondary" type="button"><svg class="icon" viewBox="0 0 24 24"><use href="#i-queue"/></svg>افزودن به صف</button><button class="btn btn--secondary" type="button"><svg class="icon" viewBox="0 0 24 24"><use href="#i-playlist"/></svg>افزودن به پلی‌لیست</button><button class="btn btn--danger" type="button"><svg class="icon" viewBox="0 0 24 24"><use href="#i-trash"/></svg>حذف از کتابخانه</button></div></div></div>
+            <div class="list">
+              <div class="row row--select is-selected"><input class="row__checkbox" type="checkbox" checked aria-label="انتخاب پرواز"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-d"/></svg></span><span class="row__body"><span class="row__title">پرواز</span><span class="row__meta">آرمین راد · رصد</span></span><span class="row__duration">۳:۲۱</span></div>
+              <div class="row row--select is-selected"><input class="row__checkbox" type="checkbox" checked aria-label="انتخاب شب‌های تهران"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-e"/></svg></span><span class="row__body"><span class="row__title">شب‌های تهران</span><span class="row__meta">آرمین راد · رصد</span></span><span class="row__duration">۳:۴۲</span></div>
+              <div class="row row--select"><input class="row__checkbox" type="checkbox" aria-label="انتخاب مهتاب"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-b"/></svg></span><span class="row__body"><span class="row__title">مهتاب</span><span class="row__meta">سارا وثوق · آینه</span></span><span class="row__duration">۳:۰۵</span></div>
+              <div class="row row--select"><input class="row__checkbox" type="checkbox" aria-label="انتخاب دریا"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-c"/></svg></span><span class="row__body"><span class="row__title">دریا</span><span class="row__meta">نیکا · افق</span></span><span class="row__duration">۲:۵۸</span></div>
+            </div>
+          </section>
+
+          <section class="page page--narrow" data-view="album" hidden>
+            <button class="btn btn--secondary" type="button" data-go="library" style="margin-block-end:var(--space-4)"><svg class="icon" viewBox="0 0 24 24"><use href="#i-chevron"/></svg>بازگشت به کتابخانه</button>
+            <div class="hero">
+              <div class="hero__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-a"/></svg></div>
+              <div>
+                <div class="hero__eyebrow">آلبوم</div>
+                <h1>رصد</h1>
+                <div class="hero__meta">آرمین راد · ۲۰۲۴ · ۱۲ آهنگ · ۴۷ دقیقه</div>
+                <div class="hero__actions">
+                  <button class="btn btn--primary" type="button"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-play"/></svg>پخش</button>
+                  <button class="btn btn--secondary" type="button"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-shuffle"/></svg>تصادفی</button>
+                  <button class="icon-btn" type="button" aria-label="بیشتر"><svg class="icon" viewBox="0 0 24 24"><use href="#i-more"/></svg></button>
+                </div>
+              </div>
+            </div>
+            <div class="list">
+              <div class="row"><span class="row__art"><span class="row__duration">۱</span></span><span class="row__body"><span class="row__title">شب‌های تهران</span><span class="row__meta">آرمین راد</span></span><span class="row__duration">۳:۴۲</span></div>
+              <div class="row"><span class="row__art"><span class="row__duration">۲</span></span><span class="row__body"><span class="row__title">پرواز</span><span class="row__meta">آرمین راد</span></span><span class="row__duration">۳:۲۱</span></div>
+              <div class="row"><span class="row__art"><span class="row__duration">۳</span></span><span class="row__body"><span class="row__title">رصد</span><span class="row__meta">آرمین راد</span></span><span class="row__duration">۴:۰۸</span></div>
+              <div class="row"><span class="row__art"><span class="row__duration">۴</span></span><span class="row__body"><span class="row__title">سکوت</span><span class="row__meta">آرمین راد</span></span><span class="row__duration">۳:۵۶</span></div>
+            </div>
+          </section>
+
+          <section class="page" data-view="playlists" hidden>
+            <div class="page-head"><div class="page-head__text"><h1>پلی‌لیست‌ها</h1><p class="page-head__sub">۲ پلی‌لیست · ۴۲ آهنگ</p></div><div class="page-head__actions"><button class="btn btn--primary" type="button"><svg class="icon" viewBox="0 0 24 24"><use href="#i-plus"/></svg>پلی‌لیست جدید</button></div></div>
+            <div class="card-grid">
+              <a class="album-card" href="#" data-go="playlist"><span class="album-card__art"><span class="mosaic"><svg viewBox="0 0 100 100"><use href="#cover-a"/></svg><svg viewBox="0 0 100 100"><use href="#cover-b"/></svg><svg viewBox="0 0 100 100"><use href="#cover-c"/></svg><svg viewBox="0 0 100 100"><use href="#cover-f"/></svg></span></span><span class="album-card__title">شب‌های آرام</span><span class="album-card__meta">۱۸ آهنگ · ۱ ساعت و ۱۲ دقیقه</span></a>
+              <a class="album-card" href="#" data-go="playlist"><span class="album-card__art"><span class="mosaic"><svg viewBox="0 0 100 100"><use href="#cover-d"/></svg><svg viewBox="0 0 100 100"><use href="#cover-e"/></svg><svg viewBox="0 0 100 100"><use href="#cover-b"/></svg><svg viewBox="0 0 100 100"><use href="#cover-a"/></svg></span></span><span class="album-card__title">جاده شمال</span><span class="album-card__meta">۲۴ آهنگ · ۱ ساعت و ۳۸ دقیقه</span></a>
+            </div>
+          </section>
+
+          <section class="page page--narrow" data-view="playlist" hidden>
+            <button class="btn btn--secondary" type="button" data-go="playlists" style="margin-block-end:var(--space-4)"><svg class="icon" viewBox="0 0 24 24"><use href="#i-chevron"/></svg>همه پلی‌لیست‌ها</button>
+            <div class="hero">
+              <div class="hero__art"><span class="mosaic"><svg viewBox="0 0 100 100"><use href="#cover-a"/></svg><svg viewBox="0 0 100 100"><use href="#cover-b"/></svg><svg viewBox="0 0 100 100"><use href="#cover-c"/></svg><svg viewBox="0 0 100 100"><use href="#cover-f"/></svg></span></div>
+              <div>
+                <div class="hero__eyebrow">پلی‌لیست</div>
+                <h1>شب‌های آرام</h1>
+                <div class="hero__meta">۱۸ آهنگ · ۱ ساعت و ۱۲ دقیقه</div>
+                <div class="hero__actions"><button class="btn btn--primary" type="button"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-play"/></svg>پخش</button><button class="btn btn--secondary" type="button"><svg class="icon" viewBox="0 0 24 24"><use href="#i-plus"/></svg>افزودن آهنگ</button><button class="icon-btn" type="button" aria-label="ویرایش"><svg class="icon" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button></div>
+              </div>
+            </div>
+            <div class="list">
+              <div class="row"><span class="drag-handle"><svg class="icon" viewBox="0 0 24 24"><use href="#i-drag"/></svg></span><span class="row__body"><span class="row__title">پرواز</span><span class="row__meta">آرمین راد · رصد</span></span><span class="row__duration">۳:۲۱</span></div>
+              <div class="row"><span class="drag-handle"><svg class="icon" viewBox="0 0 24 24"><use href="#i-drag"/></svg></span><span class="row__body"><span class="row__title">شب‌های تهران</span><span class="row__meta">آرمین راد · رصد</span></span><span class="row__duration">۳:۴۲</span></div>
+              <div class="row"><span class="drag-handle"><svg class="icon" viewBox="0 0 24 24"><use href="#i-drag"/></svg></span><span class="row__body"><span class="row__title">مهتاب</span><span class="row__meta">سارا وثوق · آینه</span></span><span class="row__duration">۳:۰۵</span></div>
+              <div class="row"><span class="drag-handle"><svg class="icon" viewBox="0 0 24 24"><use href="#i-drag"/></svg></span><span class="row__body"><span class="row__title">دریا</span><span class="row__meta">نیکا · افق</span></span><span class="row__duration">۲:۵۸</span></div>
+              <div class="row"><span class="icon-btn"><svg class="icon" viewBox="0 0 24 24"><use href="#i-alert"/></svg></span><span class="row__body"><span class="row__title">یک فایل در دسترس نیست</span><span class="row__meta">این آهنگ از حافظه پاک شده یا جابه‌جا شده است.</span></span><button class="btn btn--secondary" type="button">حذف از پلی‌لیست</button></div>
+            </div>
+          </section>
+
+          <section class="page" data-view="files" hidden>
+            <div class="page-head"><div class="page-head__text"><h1>فایل‌ها</h1><p class="page-head__sub">منابع صدا، فضای ذخیره‌سازی و سلامت کتابخانه</p></div><div class="page-head__actions"><button class="btn btn--secondary" type="button"><svg class="icon" viewBox="0 0 24 24"><use href="#i-scan"/></svg>اسکن گوشی</button><button class="btn btn--primary" type="button"><svg class="icon" viewBox="0 0 24 24"><use href="#i-plus"/></svg>افزودن فایل</button></div></div>
+            <div class="stat-strip" style="margin-block-end:var(--space-6)">
+              <div class="stat"><div class="stat__value">۸۴۵</div><div class="stat__label">آهنگ در دسترس</div></div>
+              <div class="stat"><div class="stat__value">۲۳</div><div class="stat__label">فایل محلی</div></div>
+              <div class="stat"><div class="stat__value">۱۲۴ مگابایت</div><div class="stat__label">فضای استفاده‌شده</div></div>
+              <div class="stat"><div class="stat__value">۵</div><div class="stat__label">آهنگ گم‌شده</div></div>
+            </div>
+            <section class="section">
+              <div class="section-head"><h2>منابع</h2></div>
+              <div class="list">
+                <div class="row"><span class="row__art"><svg class="icon" viewBox="0 0 24 24"><use href="#i-folder"/></svg></span><span class="row__body"><span class="row__title">فایل‌های این دستگاه</span><span class="row__meta">۲۳ فایل · ۱۰۴ مگابایت · در حافظه اپ</span></span><button class="btn btn--secondary" type="button">مدیریت</button></div>
+                <div class="row"><span class="row__art"><svg class="icon" viewBox="0 0 24 24"><use href="#i-scan"/></svg></span><span class="row__body"><span class="row__title">کتابخانه گوشی</span><span class="row__meta">۸۲۲ آهنگ · دسترسی صدا فعال</span></span><button class="btn btn--secondary" type="button">اسکن</button></div>
+                <div class="row"><span class="row__art"><svg class="icon" viewBox="0 0 24 24"><use href="#i-visuals"/></svg></span><span class="row__body"><span class="row__title">Nova Originals</span><span class="row__meta">۳ قطعه تولیدشده در اپ · بدون فایل خارجی</span></span><span class="chip chip--accent">همیشه در دسترس</span></div>
+              </div>
+            </section>
+            <section class="section">
+              <div class="section-head"><h2>سلامت کتابخانه</h2><button class="btn btn--secondary" type="button">بررسی دوباره</button></div>
+              <div class="callout" style="margin-block-end:var(--space-3)"><svg class="icon" viewBox="0 0 24 24"><use href="#i-alert"/></svg><span><strong>۵ آهنگ گم‌شده</strong> در پلی‌لیست‌ها وجود دارد. می‌توانید آن‌ها را از پلی‌لیست حذف کنید یا دوباره اضافه کنید.</span></div>
+              <div class="list">
+                <div class="row"><span class="row__art"><svg class="icon" viewBox="0 0 24 24"><use href="#i-alert"/></svg></span><span class="row__body"><span class="row__title">۵ آهنگ گم‌شده</span><span class="row__meta">در «شب‌های آرام» و «جاده شمال»</span></span><button class="btn btn--secondary" type="button">بررسی</button></div>
+                <div class="row"><span class="row__art"><svg class="icon" viewBox="0 0 24 24"><use href="#i-disc"/></svg></span><span class="row__body"><span class="row__title">۲ آهنگ تکراری</span><span class="row__meta">همان عنوان، خواننده و مدت</span></span><button class="btn btn--secondary" type="button">ادغام</button></div>
+              </div>
+            </section>
+            <section class="section">
+              <div class="section-head"><h2>پشتیبان و انتقال</h2></div>
+              <div class="settings-card">
+                <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">پشتیبان‌گیری از تنظیمات و پلی‌لیست‌ها</div><div class="setting-row__hint">فایل JSON · بدون فایل‌های صوتی</div></div><div class="setting-row__control"><button class="btn btn--secondary" type="button">خروجی</button><button class="btn btn--secondary" type="button">ورود</button></div></div>
+                <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">ورود/خروجی M3U</div><div class="setting-row__hint">پلی‌لیست‌ها را با پلیرهای دیگر جابه‌جا کنید</div></div><div class="setting-row__control"><button class="btn btn--secondary" type="button">انتخاب پلی‌لیست</button></div></div>
+              </div>
+            </section>
+          </section>
+
+          <section class="page page--narrow" data-view="now" hidden>
+            <div class="inline inline--between" style="margin-block-end:var(--space-5)">
+              <button class="icon-btn" type="button" data-go="home" aria-label="بازگشت"><svg class="icon" viewBox="0 0 24 24"><use href="#i-chevron"/></svg></button>
+              <span class="chip">پخش از: شب‌های آرام</span>
+              <button class="icon-btn" type="button" aria-label="بیشتر"><svg class="icon" viewBox="0 0 24 24"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="now-playing">
+              <div class="now-playing__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-a"/></svg></div>
+              <div>
+                <h1 class="now-playing__title">شب‌های تهران</h1>
+                <div class="now-playing__meta">آرمین راد · رصد</div>
+              </div>
+              <div class="now-playing__seek">
+                <input class="seek" type="range" min="0" max="100" value="42" aria-label="موقعیت پخش" style="--seek-progress:42%">
+                <div class="now-playing__times"><span class="machine">۱:۳۴</span><span class="machine">۳:۴۲</span></div>
+              </div>
+              <div class="player__controls">
+                <button class="transport-btn" type="button" aria-label="تصادفی"><svg class="icon" viewBox="0 0 24 24"><use href="#i-shuffle"/></svg></button>
+                <button class="transport-btn" type="button" aria-label="قبلی"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-prev"/></svg></button>
+                <button class="play-btn" type="button" aria-label="توقف"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-pause"/></svg></button>
+                <button class="transport-btn" type="button" aria-label="بعدی"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-next"/></svg></button>
+                <button class="transport-btn" type="button" aria-label="تکرار"><svg class="icon" viewBox="0 0 24 24"><use href="#i-repeat"/></svg></button>
+              </div>
+              <div class="now-playing__tools">
+                <button class="icon-btn is-favorite" type="button" aria-label="علاقه‌مندی"><svg class="icon" viewBox="0 0 24 24"><use href="#i-heart"/></svg></button>
+                <button class="icon-btn" type="button" aria-label="صف" data-go="queue"><svg class="icon" viewBox="0 0 24 24"><use href="#i-queue"/></svg></button>
+                <button class="icon-btn" type="button" aria-label="متن ترانه" data-go="lyrics"><svg class="icon" viewBox="0 0 24 24"><use href="#i-lyrics"/></svg></button>
+                <button class="icon-btn" type="button" aria-label="ویژوالایزر" data-go="visuals"><svg class="icon" viewBox="0 0 24 24"><use href="#i-visuals"/></svg></button>
+              </div>
+            </div>
+          </section>
+
+          <section class="page" data-view="queue" hidden>
+            <div class="page-head"><div class="page-head__text"><h1>صف پخش</h1><p class="page-head__sub">پخش از «شب‌های آرام» · ۱۸ آهنگ</p></div><div class="page-head__actions"><button class="btn btn--secondary" type="button">ذخیره به‌عنوان پلی‌لیست</button><button class="btn btn--danger" type="button">پاک کردن صف</button></div></div>
+            <div class="queue-stack">
+              <section class="section" style="margin-block-start:0">
+                <div class="section-head"><h2>در حال پخش</h2></div>
+                <div class="list">
+                  <div class="queue-row is-current"><span class="queue-row__index"><svg class="icon" viewBox="0 0 24 24"><use href="#i-volume"/></svg></span><span class="queue-row__body"><span class="queue-row__title">شب‌های تهران</span><span class="queue-row__meta">آرمین راد · رصد</span></span><span class="queue-row__index machine">۳:۴۲</span></div>
+                </div>
+              </section>
+              <section class="section">
+                <div class="section-head"><h2>بعدی</h2><span class="meta muted">۳ آهنگ</span></div>
+                <div class="list">
+                  <div class="queue-row"><span class="drag-handle"><svg class="icon" viewBox="0 0 24 24"><use href="#i-drag"/></svg></span><span class="queue-row__body"><span class="queue-row__title">پرواز</span><span class="queue-row__meta">آرمین راد · رصد</span></span><button class="icon-btn" type="button" aria-label="حذف از صف"><svg class="icon" viewBox="0 0 24 24"><use href="#i-close"/></svg></button></div>
+                  <div class="queue-row"><span class="drag-handle"><svg class="icon" viewBox="0 0 24 24"><use href="#i-drag"/></svg></span><span class="queue-row__body"><span class="queue-row__title">مهتاب</span><span class="queue-row__meta">سارا وثوق · آینه</span></span><button class="icon-btn" type="button" aria-label="حذف از صف"><svg class="icon" viewBox="0 0 24 24"><use href="#i-close"/></svg></button></div>
+                  <div class="queue-row"><span class="drag-handle"><svg class="icon" viewBox="0 0 24 24"><use href="#i-drag"/></svg></span><span class="queue-row__body"><span class="queue-row__title">دریا</span><span class="queue-row__meta">نیکا · افق</span></span><button class="icon-btn" type="button" aria-label="حذف از صف"><svg class="icon" viewBox="0 0 24 24"><use href="#i-close"/></svg></button></div>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section class="page page--narrow" data-view="lyrics" hidden>
+            <div class="inline inline--between" style="margin-block-end:var(--space-4)"><button class="btn btn--secondary" type="button" data-go="now"><svg class="icon" viewBox="0 0 24 24"><use href="#i-chevron"/></svg>بازگشت</button><span class="chip">LRCLIB · همگام‌شده</span></div>
+            <div class="mini-lyrics">
+              <div class="lyrics-list">
+                <button class="lyric-line" type="button">شب که می‌آید، شهر نفس می‌کشد</button>
+                <button class="lyric-line" type="button">چراغ‌ها را می‌شمارم تا صبح</button>
+                <button class="lyric-line is-active" type="button">تهران، تهران، هنوز بیدارم</button>
+                <button class="lyric-line" type="button">صدای باران روی شیشه‌ها</button>
+                <button class="lyric-line" type="button">و من در این خیابان بی‌انتها</button>
+                <button class="lyric-line" type="button">دنبال یک ستاره می‌گردم</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="page page--narrow" data-view="settings" hidden>
+            <div class="page-head"><div class="page-head__text"><h1>تنظیمات</h1><p class="page-head__sub">صدا، ظاهر، کتابخانه و داده‌ها</p></div></div>
+            <section class="settings-section">
+              <h2>پخش</h2>
+              <div class="settings-card">
+                <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">کوک موسیقی</div><div class="setting-row__hint">۴۳۲ هرتز · کوک طبیعی</div></div><div class="setting-row__control"><div class="segmented"><button class="segmented__item is-active" type="button">۴۳۲</button><button class="segmented__item" type="button">۴۴۰</button><button class="segmented__item" type="button">۵۲۸</button></div></div></div>
+                <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">سرعت پخش</div><div class="setting-row__hint">۱× · همراه با کوک</div></div><div class="setting-row__control"><button class="btn btn--secondary" type="button">۱×</button></div></div>
+                <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">کراس‌فید</div><div class="setting-row__hint">بین قطعات</div></div><div class="setting-row__control"><button class="btn btn--secondary" type="button">۲ ثانیه</button></div></div>
+                <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">تایمر خواب</div><div class="setting-row__hint">خاموش</div></div><div class="setting-row__control"><button class="btn btn--secondary" type="button">تنظیم</button></div></div>
+              </div>
+            </section>
+            <section class="settings-section">
+              <h2>صدا</h2>
+              <div class="settings-card">
+                <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">اکولایزر ۵ باند</div><div class="setting-row__hint">پریست: تخت</div></div><div class="setting-row__control"><button class="btn btn--secondary" type="button">باز کردن</button></div></div>
+                <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">تقویت بیس</div><div class="setting-row__hint">خاموش</div></div><div class="setting-row__control"><label class="switch"><input type="checkbox"><span class="switch__label">فعال</span></label></div></div>
+              </div>
+            </section>
+            <section class="settings-section">
+              <h2>ظاهر</h2>
+              <div class="settings-card">
+                <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">تم</div><div class="setting-row__hint">پیروی از سیستم</div></div><div class="setting-row__control"><div class="segmented"><button class="segmented__item is-active" type="button">سیستم</button><button class="segmented__item" type="button">تیره</button><button class="segmented__item" type="button">روشن</button></div></div></div>
+                <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">تراکم</div><div class="setting-row__hint">راحت · مناسب گوشی</div></div><div class="setting-row__control"><div class="segmented"><button class="segmented__item is-active" type="button">راحت</button><button class="segmented__item" type="button">متراکم</button></div></div></div>
+                <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">کیفیت ویژوالایزر</div><div class="setting-row__hint">متوسط · کاهش خودکار در گوشی ضعیف</div></div><div class="setting-row__control"><button class="btn btn--secondary" type="button">تغییر</button></div></div>
+              </div>
+            </section>
+            <section class="settings-section">
+              <h2>کتابخانه</h2>
+              <div class="settings-card">
+                <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">بازنشانی آهنگ‌های پنهان‌شده</div><div class="setting-row__hint">آهنگ‌های حذف‌شده دوباره از گوشی خوانده می‌شوند</div></div><div class="setting-row__control"><button class="btn btn--secondary" type="button">بازنشانی</button></div></div>
+                <div class="setting-row"><div class="setting-row__text"><div class="setting-row__label">پشتیبان‌گیری</div><div class="setting-row__hint">JSON · تنظیمات، پلی‌لیست‌ها، آمار</div></div><div class="setting-row__control"><button class="btn btn--secondary" type="button">خروجی</button><button class="btn btn--secondary" type="button">ورود</button></div></div>
+              </div>
+            </section>
+            <p class="meta muted" style="text-align:center;margin-block-start:var(--space-8)">نُوا پلیر ۲٫۰٫۰ · ساخته‌شده با Web Audio API</p>
+          </section>
+
+          <section class="page" data-view="visuals" hidden>
+            <div class="page-head"><div class="page-head__text"><h1>تماشا</h1><p class="page-head__sub">سه پریست · از «شب‌های تهران»</p></div><div class="page-head__actions"><button class="btn btn--secondary" type="button" data-go="now">بازگشت به پخش</button></div></div>
+            <div class="visuals-stage">
+              <svg viewBox="0 0 600 400" aria-hidden="true">
+                <circle cx="300" cy="210" r="126" fill="none" stroke="#e8a33d" stroke-width="1" opacity=".55"/>
+                <circle cx="300" cy="210" r="88" fill="none" stroke="#f4f6fa" stroke-width="1" opacity=".25"/>
+                <path d="M300 74 314 196 436 210 314 224 300 346 286 224 164 210 286 196z" fill="#e8a33d" opacity=".9"/>
+                <circle cx="300" cy="210" r="8" fill="#f4f6fa"/>
+                <g stroke="#f4f6fa" opacity=".35"><path d="M90 330 300 210 510 330"/><path d="M120 260 300 210 480 260"/></g>
+              </svg>
+              <div class="visuals-toolbar"><div class="segmented"><button class="segmented__item is-active" type="button">مدار</button><button class="segmented__item" type="button">طیف</button><button class="segmented__item" type="button">غبار</button></div></div>
+            </div>
+          </section>
+
+          <section class="page" data-view="search" hidden>
+            <div class="page-head"><div class="page-head__text"><h1>جستجو</h1><p class="page-head__sub">در آهنگ‌ها، آلبوم‌ها، خواننده‌ها و پلی‌لیست‌ها</p></div></div>
+            <div class="search-field" style="max-width:640px"><svg class="icon" viewBox="0 0 24 24"><use href="#i-search"/></svg><input type="search" placeholder="نام آهنگ، خواننده یا آلبوم…" value="رصد" aria-label="جستجو"></div>
+            <div class="section">
+              <div class="section-head"><h2>نتایج</h2><span class="meta muted">۳ آهنگ · ۱ آلبوم</span></div>
+              <div class="list">
+                <div class="row"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-a"/></svg></span><span class="row__body"><span class="row__title">رصد</span><span class="row__meta">آرمین راد · آلبوم</span></span><span class="chip">آلبوم</span></div>
+                <div class="row"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-a"/></svg></span><span class="row__body"><span class="row__title">رصد</span><span class="row__meta">آرمین راد · رصد</span></span><span class="row__duration">۴:۰۸</span></div>
+                <div class="row"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-e"/></svg></span><span class="row__body"><span class="row__title">شب‌های تهران</span><span class="row__meta">آرمین راد · رصد</span></span><span class="row__duration">۳:۴۲</span></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="page" data-view="states" hidden>
+            <div class="page-head"><div class="page-head__text"><h1>حالت‌ها</h1><p class="page-head__sub">خالی، بارگذاری، خطا و گم‌شده</p></div></div>
+            <div class="gallery">
+              <div class="surface"><div class="empty"><svg class="icon" viewBox="0 0 24 24"><use href="#i-library"/></svg><div class="empty__title">کتابخانه هنوز خالی است</div><p class="empty__text">فایل‌های صوتی را اضافه کنید یا کتابخانه گوشی را اسکن کنید.</p><div class="empty__actions"><button class="btn btn--primary" type="button">افزودن فایل</button><button class="btn btn--secondary" type="button">اسکن گوشی</button></div></div></div>
+              <div class="surface"><div class="skeleton-row"><span class="skeleton skeleton-art"></span><span class="stack stack--sm" style="flex:1"><span class="skeleton skeleton-line" style="width:70%"></span><span class="skeleton skeleton-line" style="width:44%"></span></span></div><div class="skeleton-row"><span class="skeleton skeleton-art"></span><span class="stack stack--sm" style="flex:1"><span class="skeleton skeleton-line" style="width:58%"></span><span class="skeleton skeleton-line" style="width:36%"></span></span></div><p class="caption muted" style="margin-block-start:var(--space-3)">بارگذاری کتابخانه…</p></div>
+              <div class="surface"><div class="callout callout--warning"><svg class="icon" viewBox="0 0 24 24"><use href="#i-alert"/></svg><span>دسترسی صدا داده نشده است. برای دیدن آهنگ‌های گوشی، اجازه دسترسی را فعال کنید.</span></div><div class="stack stack--sm" style="margin-block-start:var(--space-3)"><button class="btn btn--primary btn--block" type="button">اجازه می‌دهم</button><button class="btn btn--secondary btn--block" type="button">تنظیمات اندروید</button></div></div>
+              <div class="surface"><div class="empty"><svg class="icon" viewBox="0 0 24 24"><use href="#i-alert"/></svg><div class="empty__title">۵ آهنگ در دسترس نیست</div><p class="empty__text">فایل‌ها پاک یا جابه‌جا شده‌اند. از پلی‌لیست حذف کنید یا دوباره اضافه کنید.</p><div class="empty__actions"><button class="btn btn--secondary" type="button">حذف از پلی‌لیست</button></div></div></div>
+            </div>
+          </section>
+        </main>
+
+        <div class="player-bar">
+          <div class="player">
+            <div class="player__now">
+              <button class="player__art" type="button" data-go="now" aria-label="باز کردن صفحه پخش"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-a"/></svg></button>
+              <div class="player__text"><button class="player__title" type="button" data-go="now">شب‌های تهران</button><span class="player__meta">آرمین راد · رصد</span></div>
+              <button class="icon-btn is-favorite" type="button" aria-label="علاقه‌مندی"><svg class="icon" viewBox="0 0 24 24"><use href="#i-heart"/></svg></button>
+            </div>
+            <div class="player__center">
+              <div class="player__controls">
+                <button class="transport-btn" type="button" aria-label="تصادفی"><svg class="icon" viewBox="0 0 24 24"><use href="#i-shuffle"/></svg></button>
+                <button class="transport-btn" type="button" aria-label="قبلی"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-prev"/></svg></button>
+                <button class="play-btn" type="button" aria-label="پخش"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-play"/></svg></button>
+                <button class="transport-btn" type="button" aria-label="بعدی"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-next"/></svg></button>
+                <button class="transport-btn" type="button" aria-label="تکرار"><svg class="icon" viewBox="0 0 24 24"><use href="#i-repeat"/></svg></button>
+              </div>
+              <div class="player__seek"><span class="player__time machine">۱:۳۴</span><input class="seek" type="range" min="0" max="100" value="42" aria-label="موقعیت پخش" style="--seek-progress:42%"><span class="player__time machine">۳:۴۲</span></div>
+            </div>
+            <div class="player__extras">
+              <button class="icon-btn" type="button" aria-label="متن ترانه" data-go="lyrics"><svg class="icon" viewBox="0 0 24 24"><use href="#i-lyrics"/></svg></button>
+              <button class="icon-btn" type="button" aria-label="تماشا" data-go="visuals"><svg class="icon" viewBox="0 0 24 24"><use href="#i-visuals"/></svg></button>
+              <button class="icon-btn" type="button" aria-label="صف" data-go="queue"><svg class="icon" viewBox="0 0 24 24"><use href="#i-queue"/></svg></button>
+              <button class="icon-btn" type="button" aria-label="صدا"><svg class="icon" viewBox="0 0 24 24"><use href="#i-volume"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen-block">
+    <div class="screen-label"><h2>موبایل</h2><span>۴ destinations + mini-player + صفحه پخش</span></div>
+    <div class="phone-row">
+      <div class="phone">
+        <div class="app-shell">
+          <header class="topbar"><div class="topbar__brand"><a class="brand" href="#"><span class="brand__mark"><svg class="icon" viewBox="0 0 32 32"><use href="#i-visuals"/></svg></span><span class="brand__title">نُوا</span></a></div><div class="topbar__actions"><button class="icon-btn" type="button" aria-label="جستجو"><svg class="icon" viewBox="0 0 24 24"><use href="#i-search"/></svg></button><button class="icon-btn" type="button" aria-label="تم"><svg class="icon" viewBox="0 0 24 24"><use href="#i-moon"/></svg></button></div></header>
+          <main class="main scroll-area"><div class="page">
+            <div class="page-head"><div class="page-head__text"><h1>خانه</h1><p class="page-head__sub">۸۴۵ آهنگ · ۲۳ فایل</p></div></div>
+            <div class="stack stack--lg">
+              <section><div class="section-head"><h2>ادامه</h2></div><div class="list"><div class="row is-current"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-a"/></svg></span><span class="row__body"><span class="row__title">شب‌های تهران</span><span class="row__meta">آرمین راد · رصد</span></span><span class="row__playing"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-pause"/></svg></span></div></div></section>
+              <section><div class="section-head"><h2>اخیراً پخش‌شده</h2></div><div class="card-grid"><a class="album-card" href="#"><span class="album-card__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-b"/></svg></span><span class="album-card__title">آینه</span><span class="album-card__meta">سارا وثوق</span></a><a class="album-card" href="#"><span class="album-card__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-c"/></svg></span><span class="album-card__title">افق</span><span class="album-card__meta">نیکا</span></a></div></section>
+              <section><div class="section-head"><h2>پلی‌لیست‌ها</h2></div><div class="list"><div class="row"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-d"/></svg></span><span class="row__body"><span class="row__title">شب‌های آرام</span><span class="row__meta">۱۸ آهنگ</span></span><span class="row__duration">›</span></div><div class="row"><span class="row__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-e"/></svg></span><span class="row__body"><span class="row__title">جاده شمال</span><span class="row__meta">۲۴ آهنگ</span></span><span class="row__duration">›</span></div></div></section>
+            </div>
+          </div></main>
+          <div class="player-bar"><div class="player"><div class="player__now"><span class="player__art"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-a"/></svg></span><div class="player__text"><span class="player__title">شب‌های تهران</span><span class="player__meta">آرمین راد</span></div></div><button class="play-btn" type="button" aria-label="پخش"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-play"/></svg></button></div></div>
+          <nav class="bottom-nav" aria-label="پیمایش">
+            <a class="bottom-nav__item is-active" href="#"><svg class="icon" viewBox="0 0 24 24"><use href="#i-home"/></svg>خانه</a>
+            <a class="bottom-nav__item" href="#"><svg class="icon" viewBox="0 0 24 24"><use href="#i-library"/></svg>کتابخانه</a>
+            <a class="bottom-nav__item" href="#"><svg class="icon" viewBox="0 0 24 24"><use href="#i-playlist"/></svg>پلی‌لیست</a>
+            <a class="bottom-nav__item" href="#"><svg class="icon" viewBox="0 0 24 24"><use href="#i-files"/></svg>فایل‌ها</a>
+            <a class="bottom-nav__item" href="#"><svg class="icon" viewBox="0 0 24 24"><use href="#i-settings"/></svg>تنظیمات</a>
+          </nav>
+        </div>
+      </div>
+
+      <div class="phone phone--now">
+        <div class="app-shell">
+          <header class="topbar"><button class="icon-btn" type="button" aria-label="بازگشت"><svg class="icon" viewBox="0 0 24 24"><use href="#i-chevron"/></svg></button><span class="topbar__title">در حال پخش</span><button class="icon-btn" type="button" aria-label="بیشتر"><svg class="icon" viewBox="0 0 24 24"><use href="#i-more"/></svg></button></header>
+          <main class="main scroll-area"><div class="page page--narrow">
+            <div class="now-playing">
+              <div class="now-playing__art" style="width:min(100%,300px)"><svg class="cover" viewBox="0 0 100 100"><use href="#cover-a"/></svg></div>
+              <div><h1 class="now-playing__title" style="font-size:var(--text-title-sm)">شب‌های تهران</h1><div class="now-playing__meta">آرمین راد · رصد</div></div>
+              <div class="now-playing__seek"><input class="seek" type="range" min="0" max="100" value="42" aria-label="موقعیت پخش" style="--seek-progress:42%"><div class="now-playing__times"><span class="machine">۱:۳۴</span><span class="machine">۳:۴۲</span></div></div>
+              <div class="player__controls"><button class="transport-btn" type="button" aria-label="تصادفی"><svg class="icon" viewBox="0 0 24 24"><use href="#i-shuffle"/></svg></button><button class="transport-btn" type="button" aria-label="قبلی"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-prev"/></svg></button><button class="play-btn" type="button" aria-label="توقف"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-pause"/></svg></button><button class="transport-btn" type="button" aria-label="بعدی"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-next"/></svg></button><button class="transport-btn" type="button" aria-label="تکرار"><svg class="icon" viewBox="0 0 24 24"><use href="#i-repeat"/></svg></button></div>
+              <div class="now-playing__tools"><button class="icon-btn is-favorite" type="button" aria-label="علاقه‌مندی"><svg class="icon" viewBox="0 0 24 24"><use href="#i-heart"/></svg></button><button class="icon-btn" type="button" aria-label="صف"><svg class="icon" viewBox="0 0 24 24"><use href="#i-queue"/></svg></button><button class="icon-btn" type="button" aria-label="متن ترانه"><svg class="icon" viewBox="0 0 24 24"><use href="#i-lyrics"/></svg></button><button class="icon-btn" type="button" aria-label="تماشا"><svg class="icon" viewBox="0 0 24 24"><use href="#i-visuals"/></svg></button></div>
+            </div>
+          </div></main>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen-block">
+    <div class="screen-label"><h2>حالت‌ها و اجزا</h2><span>empty / loading / permission / missing · در دو تم</span></div>
+    <div class="gallery">
+      <div class="surface"><div class="empty"><svg class="icon" viewBox="0 0 24 24"><use href="#i-library"/></svg><div class="empty__title">کتابخانه هنوز خالی است</div><p class="empty__text">فایل‌های صوتی را اضافه کنید یا کتابخانه گوشی را اسکن کنید.</p><div class="empty__actions"><button class="btn btn--primary" type="button">افزودن فایل</button><button class="btn btn--secondary" type="button">اسکن گوشی</button></div></div></div>
+      <div class="surface"><div class="skeleton-row"><span class="skeleton skeleton-art"></span><span class="stack stack--sm" style="flex:1"><span class="skeleton skeleton-line" style="width:70%"></span><span class="skeleton skeleton-line" style="width:44%"></span></span></div><div class="skeleton-row"><span class="skeleton skeleton-art"></span><span class="stack stack--sm" style="flex:1"><span class="skeleton skeleton-line" style="width:58%"></span><span class="skeleton skeleton-line" style="width:36%"></span></span></div><p class="caption muted" style="margin-block-start:var(--space-3)">بارگذاری کتابخانه…</p></div>
+      <div class="surface"><div class="callout callout--warning"><svg class="icon" viewBox="0 0 24 24"><use href="#i-alert"/></svg><span>دسترسی صدا داده نشده است. برای دیدن آهنگ‌های گوشی، اجازه دسترسی را فعال کنید.</span></div><div class="stack stack--sm" style="margin-block-start:var(--space-3)"><button class="btn btn--primary btn--block" type="button">اجازه می‌دهم</button><button class="btn btn--secondary btn--block" type="button">تنظیمات اندروید</button></div></div>
+      <div class="surface"><div class="empty"><svg class="icon" viewBox="0 0 24 24"><use href="#i-alert"/></svg><div class="empty__title">۵ آهنگ در دسترس نیست</div><p class="empty__text">فایل‌ها پاک یا جابه‌جا شده‌اند. از پلی‌لیست حذف کنید یا دوباره اضافه کنید.</p><div class="empty__actions"><button class="btn btn--secondary" type="button">حذف از پلی‌لیست</button></div></div></div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const html = document.documentElement;
+  const shell = document.getElementById('desktop-shell');
+  const views = shell.querySelectorAll('[data-view]');
+  const titles = { home: 'خانه', library: 'کتابخانه', album: 'آلبوم', playlists: 'پلی‌لیست‌ها', playlist: 'پلی‌لیست', files: 'فایل‌ها', now: 'در حال پخش', queue: 'صف پخش', lyrics: 'متن ترانه', settings: 'تنظیمات', visuals: 'تماشا', search: 'جستجو', states: 'حالت‌ها', select: 'انتخاب' };
+
+  function setTheme(theme) {
+    html.dataset.theme = theme;
+    document.querySelectorAll('[data-theme-set]').forEach(b => b.classList.toggle('is-active', b.dataset.themeSet === theme));
+    const icon = document.querySelector('[data-theme-toggle] use');
+    if (icon) icon.setAttribute('href', theme === 'dark' ? '#i-moon' : '#i-sun');
+  }
+
+  function go(name) {
+    views.forEach(v => { v.hidden = v.dataset.view !== name; });
+    shell.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('is-active', b.dataset.nav === name));
+    document.title = `${titles[name] || 'نُوا'} — نُوا پلیر`;
+    shell.classList.toggle('is-now', name === 'now');
+    const main = document.getElementById('desktop-main');
+    if (main) main.scrollTop = 0;
+  }
+
+  function setLibrary(which) {
+    shell.querySelectorAll('[data-lib]').forEach(b => b.classList.toggle('is-active', b.dataset.lib === which));
+    shell.querySelectorAll('[data-libview]').forEach(v => { v.hidden = v.dataset.libview !== which; });
+  }
+
+  document.addEventListener('click', e => {
+    const theme = e.target.closest('[data-theme-set], [data-theme-toggle]');
+    if (theme) {
+      const next = theme.dataset.themeSet || (html.dataset.theme === 'dark' ? 'light' : 'dark');
+      setTheme(next);
+      return;
+    }
+    const lib = e.target.closest('[data-lib]');
+    if (lib) { setLibrary(lib.dataset.lib); return; }
+    const goBtn = e.target.closest('[data-go]');
+    if (goBtn) { e.preventDefault(); go(goBtn.dataset.go); }
+  });
+
+  setTheme('dark');
+  setLibrary('songs');
+  go('home');
+</script>
+</body>
+</html>
