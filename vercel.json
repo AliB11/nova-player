@@ -3,7 +3,6 @@
   "version": 2,
   "buildCommand": "node build-app.mjs && node build-download.mjs",
   "outputDirectory": "public",
-  "cleanUrls": true,
   "headers": [
     {
       "source": "/NovaPlayer.apk",
