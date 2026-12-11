@@ -8,3 +8,7 @@ gradlew text eol=lf
 *.jpg binary
 *.jar binary
 *.keystore binary
+*.ico binary
+*.woff2 binary
+*.apk binary
+*.exe binary

@@ -13,7 +13,7 @@ function createWindow() {
     height: 800,
     minWidth: 480,
     minHeight: 640,
-    backgroundColor: '#05010f',
+    backgroundColor: '#0b0d12',
     autoHideMenuBar: true,
     title: 'نُوا پلیر',
     icon: path.join(__dirname, 'icon.ico'),

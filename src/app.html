@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<meta name="description" content="نُوا پلیر ۲ — پلیر آفلاین با کتابخانه، پلی‌لیست، صف و اکولایزر کیهانی">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: content: https:; media-src 'self' data: blob: content: https:; connect-src 'self' data: blob: https:; worker-src 'self' blob:; manifest-src 'self' data:">
+<link rel="icon" href="static/nova-mark.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<title>نُوا پلیر</title>
+<script>
+  try {
+    var boot = JSON.parse(localStorage.getItem('nova-v3') || '{}');
+    var t = boot && boot.settings && boot.settings.theme;
+    document.documentElement.dataset.theme = (t === 'light') ? 'light' : 'dark';
+  } catch (e) {}
+</script>
+<style>
+/*@TOKENS@*/
+/*@KIT@*/
+/* app-only composition; tokens and kit primitives only */
+#vizCanvas { width: 100%; height: 60dvh; display: block; }
+@media (max-width: 899px) { #vizCanvas { height: 58dvh; } }
+.icon-btn.is-muted { color: var(--color-danger); }
+.play-btn:disabled { opacity: .55; cursor: not-allowed; }
+.player__now { min-width: 0; }
+.player__title { color: var(--color-text); text-align: start; }
+.player__title:hover { color: var(--color-accent); }
+.player__art { padding: 0; overflow: hidden; }
+.player__art img, .player__art .art-fallback { width: 100%; height: 100%; object-fit: cover; }
+.page { min-height: 100%; }
+.page-head h1 { overflow-wrap: anywhere; }
+.hero__art { width: 100%; }
+.hero__art .mosaic { border-radius: inherit; }
+.player__mobile-play { display: none; justify-self: end; }
+.topbar__title { display: none; }
+@media (max-width: 899px) {
+  .player { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .player__mobile-play { display: inline-grid; }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#view">رفتن به محتوا</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><path d="M5 4h3v16H5zM10.5 4h3v16h-3zM16 5l3 15"/></symbol>
+  <symbol id="i-playlist" viewBox="0 0 24 24"><path d="M4 6h10M4 12h10M4 18h6"/><circle cx="18" cy="16" r="2.5"/><path d="M20.5 16V8l-5 1"/></symbol>
+  <symbol id="i-files" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h8M16 7h4M4 17h4M12 17h8"/><circle cx="14" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.2-4.2"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" style="fill:currentColor;stroke:none"/><circle cx="12" cy="12" r="1.2" style="fill:currentColor;stroke:none"/><circle cx="19" cy="12" r="1.2" style="fill:currentColor;stroke:none"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5l10 7-10 7zM17 5h2v14h-2z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 5 8 12l10 7zM5 5h2v14H5z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7h3l3.5 10H14M4 17h3l3.5-10H14"/><path d="m15 5 3 2-3 2M15 15l3 2-3 2"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M5 10V8a4 4 0 0 1 4-4h10l-3-3M19 14v2a4 4 0 0 1-4 4H5l3 3"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.3-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.7-7 9-7 9Z"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h12M4 11h12M4 16h8"/><path d="M18 9v9"/><circle cx="18" cy="19" r="2"/></symbol>
+  <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4 5h16M4 10h12M4 15h16M4 20h9"/></symbol>
+  <symbol id="i-visuals" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/><circle cx="12" cy="12" r="2.2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-drag" viewBox="0 0 24 24"><circle cx="9" cy="7" r="1.1" style="fill:currentColor;stroke:none"/><circle cx="15" cy="7" r="1.1" style="fill:currentColor;stroke:none"/><circle cx="9" cy="12" r="1.1" style="fill:currentColor;stroke:none"/><circle cx="15" cy="12" r="1.1" style="fill:currentColor;stroke:none"/><circle cx="9" cy="17" r="1.1" style="fill:currentColor;stroke:none"/><circle cx="15" cy="17" r="1.1" style="fill:currentColor;stroke:none"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 7h16M6 12h12M9 17h6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/><path d="M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16z"/><path d="m14 6 4 4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.2A8.5 8.5 0 0 1 8.8 4 8.5 8.5 0 1 0 20 15.2Z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/></symbol>
+  <symbol id="i-artist" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3.5 19h17z"/><path d="M12 9v4M12 16h.01"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></symbol>
+  <symbol id="cover-a" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1e2a3a"/><circle cx="66" cy="34" r="22" fill="#e8a33d"/><path d="M0 72c22-18 45-18 100 8v20H0z" fill="#0f1620"/><circle cx="30" cy="26" r="2" fill="#f4f6fa"/><circle cx="42" cy="15" r="1.2" fill="#f4f6fa"/></symbol>
+  <symbol id="cover-b" viewBox="0 0 100 100"><rect width="100" height="100" fill="#2a1e1a"/><path d="M12 82 50 18l38 64z" fill="#e07a5f"/><path d="M30 82 50 48l20 34z" fill="#f2cc8f"/><circle cx="72" cy="26" r="9" fill="#f4f6fa" opacity=".7"/></symbol>
+  <symbol id="cover-c" viewBox="0 0 100 100"><rect width="100" height="100" fill="#122a26"/><circle cx="50" cy="50" r="30" fill="none" stroke="#5ad39a" stroke-width="3"/><circle cx="50" cy="50" r="18" fill="none" stroke="#f2cc8f" stroke-width="2"/><circle cx="50" cy="50" r="5" fill="#f2cc8f"/><path d="M0 50h100M50 0v100" stroke="#5ad39a" stroke-width="1" opacity=".35"/></symbol>
+  <symbol id="cover-d" viewBox="0 0 100 100"><rect width="100" height="100" fill="#241b33"/><path d="M20 80 50 20l30 60z" fill="#a78bfa"/><path d="M28 80 50 38l22 42z" fill="#f0abfc" opacity=".7"/><circle cx="18" cy="22" r="2" fill="#f4f6fa"/></symbol>
+  <symbol id="cover-e" viewBox="0 0 100 100"><rect width="100" height="100" fill="#2a2414"/><circle cx="50" cy="50" r="26" fill="none" stroke="#ebc35a" stroke-width="2"/><circle cx="50" cy="50" r="16" fill="none" stroke="#f4f6fa" stroke-width="1" opacity=".5"/><path d="M50 20v60M20 50h60" stroke="#ebc35a" stroke-width="1" opacity=".5"/></symbol>
+  <symbol id="cover-f" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1a2029"/><path d="M10 70 50 40l40 30v20H10z" fill="#7faeff" opacity=".65"/><path d="M10 50 50 20l40 30" fill="none" stroke="#f4f6fa" stroke-width="1.2" opacity=".65"/><circle cx="30" cy="24" r="2" fill="#f4f6fa"/></symbol>
+</svg>
+
+<div class="app-shell" id="appShell">
+  <aside class="sidebar">
+    <div class="sidebar__brand">
+      <a class="brand" href="#/home" data-link aria-label="خانه">
+        <span class="brand__mark"><svg class="icon" viewBox="0 0 64 64"><use href="#i-visuals"/></svg></span>
+        <span class="brand__name"><span class="brand__title">نُوا</span><span class="brand__subtitle">پلیر رصدخانه</span></span>
+      </a>
+    </div>
+    <nav class="sidebar__nav" aria-label="پیمایش اصلی">
+      <a class="nav-item" href="#/home" data-nav="home"><svg class="icon" viewBox="0 0 24 24"><use href="#i-home"/></svg>خانه</a>
+      <a class="nav-item" href="#/library/songs" data-nav="library"><svg class="icon" viewBox="0 0 24 24"><use href="#i-library"/></svg>کتابخانه</a>
+      <a class="nav-item" href="#/playlists" data-nav="playlists"><svg class="icon" viewBox="0 0 24 24"><use href="#i-playlist"/></svg>پلی‌لیست‌ها</a>
+      <a class="nav-item" href="#/files" data-nav="files"><svg class="icon" viewBox="0 0 24 24"><use href="#i-files"/></svg>فایل‌ها</a>
+    </nav>
+    <div class="sidebar__section" id="sidePlaylists"></div>
+    <div class="sidebar__spacer"></div>
+    <div class="sidebar__footer">
+      <a class="nav-item" href="#/settings" data-nav="settings"><svg class="icon" viewBox="0 0 24 24"><use href="#i-settings"/></svg>تنظیمات</a>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <div class="topbar__brand">
+      <a class="brand" href="#/home" data-link aria-label="خانه">
+        <span class="brand__mark"><svg class="icon" viewBox="0 0 64 64"><use href="#i-visuals"/></svg></span>
+        <span class="brand__title">نُوا</span>
+      </a>
+    </div>
+    <div class="topbar__search">
+      <label class="search-field" for="globalSearch">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#i-search"/></svg>
+        <input id="globalSearch" type="search" placeholder="جستجو در آهنگ‌ها، آلبوم‌ها و پلی‌لیست‌ها…" autocomplete="off" aria-label="جستجوی سراسری">
+      </label>
+    </div>
+    <div class="topbar__actions">
+      <a class="icon-btn topbar__search-btn" href="#/search" data-link aria-label="جستجو"><svg class="icon" viewBox="0 0 24 24"><use href="#i-search"/></svg></a>
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="تغییر تم"><svg class="icon" viewBox="0 0 24 24"><use href="#i-moon"/></svg></button>
+      <a class="icon-btn" href="#/settings" data-link aria-label="تنظیمات"><svg class="icon" viewBox="0 0 24 24"><use href="#i-settings"/></svg></a>
+    </div>
+  </header>
+
+  <main class="main scroll-area" id="view" tabindex="-1"></main>
+
+  <div class="player-bar">
+    <div class="player">
+      <div class="player__now">
+        <button class="player__art" id="pArt" type="button" aria-label="صفحه پخش"></button>
+        <div class="player__text">
+          <button class="player__title" id="pTitle" type="button">چیزی انتخاب نشده</button>
+          <span class="player__meta" id="pMeta">کتابخانه‌ات را باز کن</span>
+        </div>
+        <button class="icon-btn" id="pFav" type="button" aria-label="علاقه‌مندی"><svg class="icon" viewBox="0 0 24 24"><use href="#i-heart"/></svg></button>
+        <button class="play-btn player__mobile-play" id="pPlayMobile" type="button" aria-label="پخش"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-play"/></svg></button>
+      </div>
+      <div class="player__center">
+        <div class="player__controls">
+          <button class="transport-btn" id="pShuffle" type="button" aria-label="پخش تصادفی"><svg class="icon" viewBox="0 0 24 24"><use href="#i-shuffle"/></svg></button>
+          <button class="transport-btn" id="pPrev" type="button" aria-label="قبلی"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-prev"/></svg></button>
+          <button class="play-btn" id="pPlay" type="button" aria-label="پخش"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-play"/></svg></button>
+          <button class="transport-btn" id="pNext" type="button" aria-label="بعدی"><svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-next"/></svg></button>
+          <button class="transport-btn" id="pRepeat" type="button" aria-label="تکرار"><svg class="icon" viewBox="0 0 24 24"><use href="#i-repeat"/></svg></button>
+        </div>
+        <div class="player__seek">
+          <span class="player__time machine" id="pCur">۰:۰۰</span>
+          <input class="seek" id="pSeek" type="range" min="0" max="1000" step="1" value="0" aria-label="موقعیت پخش">
+          <span class="player__time machine" id="pDur">۰:۰۰</span>
+        </div>
+      </div>
+      <div class="player__extras">
+        <button class="icon-btn" id="pLyrics" type="button" aria-label="متن ترانه"><svg class="icon" viewBox="0 0 24 24"><use href="#i-lyrics"/></svg></button>
+        <button class="icon-btn" id="pVisuals" type="button" aria-label="تماشا"><svg class="icon" viewBox="0 0 24 24"><use href="#i-visuals"/></svg></button>
+        <button class="icon-btn" id="pQueue" type="button" aria-label="صف"><svg class="icon" viewBox="0 0 24 24"><use href="#i-queue"/></svg></button>
+        <input class="volume" id="pVol" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="صدا">
+        <button class="icon-btn" id="pMute" type="button" aria-label="بی‌صدا"><svg class="icon" viewBox="0 0 24 24"><use href="#i-volume"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav" aria-label="پیمایش موبایل">
+    <a class="bottom-nav__item" href="#/home" data-nav="home"><svg class="icon" viewBox="0 0 24 24"><use href="#i-home"/></svg>خانه</a>
+    <a class="bottom-nav__item" href="#/library/songs" data-nav="library"><svg class="icon" viewBox="0 0 24 24"><use href="#i-library"/></svg>کتابخانه</a>
+    <a class="bottom-nav__item" href="#/playlists" data-nav="playlists"><svg class="icon" viewBox="0 0 24 24"><use href="#i-playlist"/></svg>پلی‌لیست</a>
+    <a class="bottom-nav__item" href="#/files" data-nav="files"><svg class="icon" viewBox="0 0 24 24"><use href="#i-files"/></svg>فایل‌ها</a>
+    <a class="bottom-nav__item" href="#/settings" data-nav="settings"><svg class="icon" viewBox="0 0 24 24"><use href="#i-settings"/></svg>تنظیمات</a>
+  </nav>
+</div>
+
+<div class="toast-region" id="toasts" aria-live="polite" aria-atomic="true"></div>
+<dialog id="modal"></dialog>
+<input id="fileInput" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.opus" multiple hidden>
+<input id="folderInput" type="file" webkitdirectory multiple hidden>
+<input id="m3uInput" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,text/plain" hidden>
+<input id="backupInput" type="file" accept="application/json,.json" hidden>
+<audio id="audioEl" playsinline preload="metadata"></audio>
+
+<script>
+//@APP@
+</script>
+</body>
+</html>

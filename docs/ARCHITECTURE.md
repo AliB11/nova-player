@@ -1,0 +1,162 @@
+# معماری نُوا پلیر ۲.۰
+
+## ۱. شکل کلی
+
+یک اپ تک‌صفحه‌ای بدون فریم‌ورک است. منبع حقیقت:
+
+```
+src/app.html      مارک‌آپ شل، SVG sprite، CSS مخصوص اپ
+src/js/00-core.js داده، مهاجرت، IndexedDB، ID3، کتابخانه، پلی‌لیست
+src/js/10-audio.js Web Audio، پخش، صف، نشست، متن ترانه
+src/js/20-ui.js   روتر، رندر، دیالوگ، toast، ویژوالایزر
+src/js/30-pages.js صفحه‌ها (HTML هر مسیر)
+src/js/40-init.js رویدادها، پل اندروید، boot
+design/tokens.css توکن‌های رنگ/تایپ/فاصله/حرکت
+design/kit.css    کیت کنترل‌ها و چیدمان
+static/           فونت Vazirmatn، مارک‌ها
+```
+
+`build-app.mjs` توکن‌ها و کیت را داخل `<style>` و همهٔ ماژول‌های JS را به ترتیب الفبایی داخل یک `<script>` می‌گذارد و سه خروجی می‌سازد:
+
+- `index.html` (ریشه، Vercel/PWA)
+- `android/app/src/main/assets/index.html` (+ `static/`)
+- `desktop/index.html` (+ `static/`)
+
+`index.html` و کپی‌ها **تولیدشده** هستند. `node build-app.mjs --check` و CI drift را می‌گیرند.
+
+## ۲. چرخهٔ boot
+
+`40-init.js` در انتها `boot()` را صدا می‌زند:
+
+1. `sanitizeStore` روی `localStorage['nova-v3']`؛ در نبود آن، `migrateV2` روی `nova-v2`.
+2. `applyTheme` + `setupDialogs` + اتصال player bar و ناوبری.
+3. `loadLocalLibrary()` از IndexedDB و `applyDeviceCache()` از کش MediaStore.
+4. `route()` و رندر اولین صفحه.
+5. `restoreSession()` در صورت وجود نشست معتبر.
+
+## ۳. داده
+
+### STORE (`localStorage['nova-v3']`)
+
+| کلید | معنا |
+|---|---|
+| `settings` | `hz` (۴۰۰–۵۶۰، پیش‌فرض ۴۳۲)، `quality` (low/med/high)، `theme` (dark/light/system) |
+| `favorites` | آرایهٔ کلید آهنگ‌ها |
+| `playlists` | `{id, name, keys[], createdAt, updatedAt}` |
+| `stats` | `{[key]: {plays, last}}` |
+| `session` | `{queue[], index, posContent, context, at}` |
+| `eq` | `{preset, gains[5]}` |
+| `hidden` | کلیدهای حذف/پنهان‌شده |
+| `imported` | فایل‌های باز‌شده از سیستم (اندروید) |
+| `ui` | `{libraryTab, sort, recentSearches[]}` |
+| بقیه | `volume`, `muted`, `shuffle`, `repeat`, `bass`, `crossfade`, `speed`, `wakeLock` |
+
+`sanitizeStore` همهٔ ورودی را بازسازی می‌کند تا بکاپ/دادهٔ ناقص اپ را خراب نکند. `migrateV2` کلیدهای `file:` را به `local:` نگاشت می‌کند و session قدیمی را به صف یک‌عضوی تبدیل می‌کند.
+
+### IndexedDB (`nova-files-v1`)
+
+- `meta` (keyPath `id`): `{id, key, fileName, name, title, artist, album, size, lastModified, mime, dur, art, folder}`
+- `blobs` (keyPath `id`): `{id, blob}`
+
+فایل‌های وب/دسکتاپ بعد از import در IDB می‌مانند. `ensureLocalBlob` هنگام پخش Blob را lazy بار می‌کند. حذف با `deleteLocalItem` هر دو رکورد را پاک می‌کند. `navigator.storage.persist()` در import درخواست می‌شود.
+
+### کلید آیتم‌ها
+
+```
+local:<fileBase>|<size>|<mtime>   فایل محلی/وب
+device:<MEDIA_BASE>/media/<id>    MediaStore
+synth:<n>                          قطعهٔ تولیدی (جدا از LIB)
+```
+
+`LIB` و `MAP` (کلید→آیتم) کتابخانهٔ در حافظه‌اند. `libraryItems()` موارد `hidden` را حذف می‌کند. `MAP` مبنای حل کلیدهای پلی‌لیست/صف است؛ کلید ناموجود = فایل گم‌شده.
+
+## ۴. پخش و صف
+
+- `PLAYER.queue` آرایهٔ کلید، `qIndex` ایندکس جاری، `context` برچسب زمینه (کتابخانه/پلی‌لیست/آلبوم/…).
+- `PLAYER.playKeys(keys, startKey, context)` صف و زمینه را می‌سازد؛ `playAt`, `next`, `prev`, `toggle`, `seek` روی همان صف کار می‌کنند.
+- `next/prev` از context بیرون نمی‌زند؛ shuffle با بازچینش صف (قطعهٔ جاری اول می‌ماند) اعمال می‌شود؛ repeat سه‌حالته است (خاموش/همه/یکی).
+- `PLAYER.saveSession()` snapshot صف/ایندکس/موقعیت محتوا/context را در STORE می‌نویسد. موقعیت بر حسب زمان محتوا ذخیره می‌شود تا با speed/کوک اشتباه نشود.
+- `PLAYER.item()` آیتم جاری را از `MAP` می‌دهد.
+
+### Web Audio
+
+```
+<audio id=audioEl> ── MediaElementSource ──► EQ (5 Biquad) ──► BassBoost ──► Analyser ──► destination
+```
+
+- `setHz` نسبت `432/440` (یا مقدار سفارشی) را روی `playbackRate` و نمایش مدت اعمال می‌کند؛ `rawDur`/`itemContentDur` جدا نگه داشته می‌شوند.
+- `setSpeed` روی `playbackRate` ضرب می‌شود؛ `crossfade` در tick نزدیک پایان قطعه بعدی را آماده می‌کند.
+- `SLEEP` تایمر ۱۰/۳۰/۶۰ دقیقه یا پایان قطعه را مدیریت می‌کند.
+- `LYRICS` از LRCLIB با کش در حافظه؛ درخواست دیررس قطعهٔ قبلی نادیده گرفته می‌شود.
+
+## ۵. روتر و صفحه‌ها
+
+`route()` hash را به `{name,args,query}` تبدیل می‌کند. مسیرها:
+
+```
+#/home
+#/library/songs|albums|artists|folders
+#/album/:encodedKey   (:encodedKey = encodeURIComponent('آلبوم|خواننده'))
+#/artist/:encodedName
+#/folder/:encodedPath
+#/playlists
+#/playlist/:id
+#/files
+#/search?q=...
+#/now
+#/queue
+#/settings
+#/lyrics
+#/visuals
+```
+
+`render()` خروجی `pageX()` را در `#view` می‌گذارد، ناوبری/نوار پخش را به‌روز می‌کند و `UI.after` را صدا می‌زند. `UI.after` محل اتصال رویدادهای مخصوص صفحه است (seek، drag صف، canvas ویژوالایزر).
+
+رویدادهای عمومی با delegation روی `document` در `40-init.js` مدیریت می‌شوند: `data-action`، `data-row`، `data-key`، جستجو، کلیدهای میانبر و back.
+
+## ۶. لایهٔ اندروید
+
+`MainActivity.kt`:
+
+- WebView با `shouldInterceptRequest` یک سرور same-origin (`https://appassets.androidplatform.net`) می‌سازد: assetها، `/media/<id>` با Range و `/art/<albumId>`.
+- MediaStore را در نخ پس‌زمینه می‌خواند و با `window.__deviceLibrary(json)` به صفحه push می‌کند (کنترل معکوس؛ صفحه چیزی نمی‌کشد).
+- مجوز `READ_MEDIA_AUDIO` (33+) / `READ_EXTERNAL_STORAGE` (≤32) و `POST_NOTIFICATIONS` (33+) را می‌خواهد.
+- فایل صوتی باز‌شده از اپ دیگر را با `__openAudioUri` به صفحه می‌دهد.
+- `onBackPressedDispatcher` اول `window.__onBack()` (روتر) و اگر مصرف نشد، اپ را می‌بندد.
+
+`PlaybackService.kt`: سرویس پیش‌زمینه با کانال کم‌اهمیت، اعلان `NotificationCompat` با actions قبلی/پخش/بعدی و متن/وضعیت از JS. دستورها با `callJs("playpause"|"next"|"prev")` به صفحه می‌روند. فوکوس صوتی و توقف با جدا شدن هدفون در Activity است.
+
+> MediaSessionCompat / کنترل صفحهٔ قفل در ۲.۰ پیاده نشده؛ در مستندات هم ادعا نمی‌شود.
+
+## ۷. وب/PWA و دسکتاپ
+
+- `manifest.webmanifest`: id، نام فارسی، start_url، scope، تم `#0b0d12`، آیکون ۱۹۲/۵۱۲، shortcuts.
+- `sw.js`: کش `nova-v3`، پیش‌کش `index.html`، manifest، آیکون‌ها، فونت و مارک؛ fallback آفلاین.
+- `build-download.mjs`: `download/` → `public/`، APK، `index.html` → `public/app/`، `sw.js`، آیکون‌ها، `static/`، manifest با دو آیکون، تزریق نسخه/حجم/SHA-256 در صفحهٔ دانلود.
+- Electron: `desktop/main.js` پنجرهٔ بدون منوی مزاحم، F11 و کلیدهای مدیا؛ بسته شامل `main.js`, `index.html`, `icon.ico`, `static/**`؛ NSIS با نام `NovaPlayer-Setup-<version>.exe`.
+
+## ۸. امنیت و حریم خصوصی
+
+- CSP سخت در `src/app.html`؛ فقط `self`/`data:`/`blob:`/`https:` برای منابع لازم. اسکریپت inline چون کل اپ تک‌فایل است.
+- هیچ حساب/ردیابی/تلومتری. تنها تماس خارجی اختیاری: `lrclib.net` برای متن ترانه.
+- فونت/آیکون محلی؛ بدون CDN.
+- ورودی کاربر با `esc()` در HTML و `encodeURIComponent` در مسیرها.
+- کتابخانه و فایل‌ها روی دستگاه می‌مانند.
+
+## ۹. توسعه
+
+- صفحهٔ تازه: تابع `pageX()` در `30-pages.js`، یک `case` در `render()`، لینک/`data-action` در شل یا منو.
+- تنظیم تازه: فیلد در `DEFAULT_STORE`، `sanitizeStore`، کنترل در `pageSettings`، اعمال در `applyTheme`/`boot` یا ماژول مربوط.
+- فیلد دادهٔ تازه: مهاجرت + sanitize + مصرف در UI؛ کلیدهای قدیمی را نشکنید.
+- ویژوالایزر: `startCanvas(canvas, preset, mini)`؛ پریست تازه = شاخهٔ جدید در `draw()` و دکمه در `pageVisuals`.
+- هر تغییر ظاهری باید `design/check.mjs` و بررسی ۳۲۰/۱۴۴۰ و دو تم را پاس کند.
+
+## ۱۰. تأیید
+
+```bash
+npm run check
+node build-download.mjs
+# Playwright: crawl routes، import/reload، playlist/queue flows، هر دو تم
+```
+
+CI علاوه بر این‌ها APK می‌سازد و `installers/NovaPlayer.apk` و `docs/ci-build-log.md` را به‌روز می‌کند.

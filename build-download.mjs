@@ -28,11 +28,16 @@ const appOut = join(out, "app");
 mkdirSync(appOut, { recursive: true });
 copyFileSync(join(root, "index.html"), join(appOut, "index.html"));
 
-// PWA: Service Worker، مانیفست و آیکون باید کنار index.html مستقر باشند
+// PWA: Service Worker، مانیفست، آیکون‌ها و فونت باید کنار index.html باشند
 copyFileSync(join(root, "sw.js"), join(appOut, "sw.js"));
+copyFileSync(join(root, "icon-192.png"), join(appOut, "icon-192.png"));
 copyFileSync(join(root, "icon-512.png"), join(appOut, "icon-512.png"));
+cpSync(join(root, "static"), join(appOut, "static"), { recursive: true });
 const manifest = JSON.parse(readFileSync(join(root, "manifest.webmanifest"), "utf8"));
-manifest.icons = [{ src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }];
+manifest.icons = [
+  { src: "icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+  { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }
+];
 writeFileSync(join(appOut, "manifest.webmanifest"), JSON.stringify(manifest, null, 2) + "\n");
 
 const apk = readFileSync(join(out, "NovaPlayer.apk"));

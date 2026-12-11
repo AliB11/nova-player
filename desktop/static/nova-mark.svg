@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Nova">
+  <!-- Nova: a four-point star carried by a single orbit. Monochrome; colour comes from the surface. -->
+  <path d="M32 7.5c3.05 10.2 6.25 13.4 16.45 16.45C38.25 26.95 35.05 30.15 32 40.35c-3.05-10.2-6.25-13.4-16.45-16.45C25.75 20.85 28.95 17.65 32 7.5Z" fill="currentColor"/>
+  <ellipse cx="32" cy="32" rx="27" ry="11.5" transform="rotate(-28 32 32)" stroke="currentColor" stroke-width="1.6" opacity=".55"/>
+  <circle cx="51.6" cy="18.2" r="2.2" fill="currentColor" opacity=".8"/>
+</svg>

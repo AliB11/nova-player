@@ -1,7 +1,7 @@
 # گزارش آخرین ساخت CI
 
-- زمان: 2026-11-29T21:07:56Z
-- کامیت: `e8403ab36f79c1009e667506d6c7566f674ce7be`
+- زمان: 2026-12-11T00:26:41Z
+- کامیت: `a07452ed9fe4f2c441f08286f862ba0d602f5921`
 - نتیجه: `success`
 
 ## خطاهای مهم
@@ -17,9 +17,9 @@
 > Task :app:compileReleaseKotlin
 > Task :app:compileReleaseJavaWithJavac NO-SOURCE
 > Task :app:generateReleaseLintVitalReportModel
-> Task :app:lintVitalAnalyzeRelease
 > Task :app:mergeReleaseGeneratedProguardFiles
 > Task :app:processReleaseJavaRes
+> Task :app:lintVitalAnalyzeRelease
 > Task :app:expandReleaseArtProfileWildcards
 > Task :app:mergeReleaseJavaResource
 > Task :app:lintVitalReportRelease
@@ -33,6 +33,6 @@
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 5m 39s
+BUILD SUCCESSFUL in 2m 47s
 46 actionable tasks: 46 executed
 ```
