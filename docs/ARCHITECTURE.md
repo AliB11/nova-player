@@ -132,7 +132,7 @@ synth:<n>                          قطعهٔ تولیدی (جدا از LIB)
 ## ۷. وب/PWA و دسکتاپ
 
 - `manifest.webmanifest`: id، نام فارسی، start_url، scope، تم `#0b0d12`، آیکون ۱۹۲/۵۱۲، shortcuts.
-- `sw.js`: کش `nova-v4`، پیش‌کش `index.html`، manifest، آیکون‌ها، فونت و مارک؛ fallback آفلاین.
+- `sw.js`: کش `nova-v5`، پیش‌کش `index.html`، manifest، آیکون‌ها، فونت و مارک؛ fallback آفلاین.
 - `build-download.mjs`: `download/` → `public/`، APK، `index.html` → `public/app/`، `sw.js`، آیکون‌ها، `static/`، manifest با دو آیکون، تزریق نسخه/حجم/SHA-256 در صفحهٔ دانلود.
 - Electron: `desktop/main.js` پنجرهٔ بدون منوی مزاحم، F11 و کلیدهای مدیا؛ بسته شامل `main.js`, `index.html`, `icon.ico`, `static/**`؛ NSIS با نام `NovaPlayer-Setup-<version>.exe`.
 

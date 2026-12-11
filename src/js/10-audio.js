@@ -90,7 +90,8 @@ const AE = {
 };
 
 const audio = $('audioEl');
-let mediaKey = '', mediaUrl = '', errStreak = 0, playToken = 0;
+let mediaKey = '', mediaUrl = '', playToken = 0;
+let mediaRetries = 0, lastGoodPos = 0, retryResumePos = 0, retryTimer = 0;
 
 function applyRateToAudio() {
   if (!audio.src) return;
@@ -140,27 +141,58 @@ function setupMediaEvents() {
       }
     }
     if (PLAYER.pendingPos != null && mediaKey === it.key) {
-      try { audio.currentTime = clamp(PLAYER.pendingPos / effectiveRate(), 0, Math.max(0, audio.duration - 0.05)); } catch (e) {}
+      // pendingPos همان زمان محتواست (ثانیه‌های audio.currentTime)؛ نباید دوباره بر نرخ تقسیم شود
+      try { audio.currentTime = clamp(PLAYER.pendingPos, 0, Math.max(0, audio.duration - 0.05)); } catch (e) {}
       PLAYER.pendingPos = null;
     }
     updatePlayerUI();
   });
   audio.addEventListener('ended', () => { if (PLAYER.playing) PLAYER.onEnd(); });
   audio.addEventListener('error', () => {
-    if (!audio.src) return;
-    errStreak++;
-    if (errStreak >= 4) { toast('چند قطعه پیوسته قابل پخش نبودند — پخش متوقف شد'); PLAYER.pause(); errStreak = 0; return; }
-    toast('خطا در پخش قطعه — رد شدن به بعدی');
-    setTimeout(() => { if (PLAYER.playing) PLAYER.next(true); }, 250);
+    if (!audio.src || !PLAYER.playing) return;
+    const it = PLAYER.item();
+    if (!it || mediaKey !== it.key) return;
+    const code = (audio.error && audio.error.code) || 0;
+    // aborted: معمولاً هنگام عوض‌کردن src رخ می‌دهد و نباید باعث پرش شود
+    if (code === 1) return;
+    if (code === 4) {
+      PLAYER.pause();
+      toast('این قطعه قابل پخش نیست');
+      return;
+    }
+    if (audio.readyState === 0) return;
+    if (mediaRetries < 2) {
+      mediaRetries++;
+      const resume = lastGoodPos > 0.5 ? lastGoodPos : (isFinite(audio.currentTime) ? audio.currentTime : 0);
+      retryResumePos = Math.max(0, resume);
+      toast(mediaRetries === 1 ? 'پخش قطع شد؛ از همان‌جا ادامه می‌دهم…' : 'تلاش دوباره برای ادامهٔ قطعه…');
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => {
+        if (!PLAYER.playing || PLAYER.item()?.key !== it.key) return;
+        mediaKey = '';
+        PLAYER.pendingPos = Math.max(0, resume);
+        PLAYER.playCurrent(true);
+      }, 500);
+      return;
+    }
+    // هرگز بی‌خبر به قطعهٔ بعد نپر؛ متوقف کن و پیام بده
+    PLAYER.pause();
+    toast('پخش این قطعه قطع شد؛ با دکمهٔ بعدی ادامه بده');
   });
-  audio.addEventListener('playing', () => { errStreak = 0; });
+  audio.addEventListener('timeupdate', () => {
+    if (!audio.seeking && PLAYER.playing && mediaKey === PLAYER.item()?.key && isFinite(audio.currentTime)) {
+      lastGoodPos = audio.currentTime;
+      // فقط پس از چند ثانیه پخش سالم، اجازهٔ تلاش دوباره را از نو بده
+      if (mediaRetries > 0 && audio.currentTime > retryResumePos + 4) mediaRetries = 0;
+    }
+  });
   audio.addEventListener('waiting', () => { $('pArt').classList.add('is-buffering'); });
   audio.addEventListener('canplay', () => { $('pArt').classList.remove('is-buffering'); });
   audio.addEventListener('stalled', () => { $('pArt').classList.add('is-buffering'); });
 }
 
 const PLAYER = {
-  queue: [], qIndex: -1, context: '', playing: false, pendingPos: null, _ending: 0, _lastKey: '', _lastAt: 0, _xfArmed: false,
+  queue: [], qIndex: -1, context: '', playing: false, pendingPos: null, _ending: 0, _lastKey: '', _lastAt: 0, _xfArmed: false, _ignoreEndUntil: 0,
   item() { return MAP.get(this.queue[this.qIndex]) || null; },
   dur() { const it = this.item(); return it ? itemContentDur(it) / effectiveRate() : 0; },
   pos() {
@@ -194,14 +226,18 @@ const PLAYER = {
     this.pendingPos = null;
     this.playCurrent();
   },
-  async playCurrent() {
+  async playCurrent(keepRetry) {
     const it = this.item();
     if (!it) return;
+    if (!keepRetry) { mediaRetries = 0; lastGoodPos = 0; retryResumePos = 0; }
+    const switchingTrack = !keepRetry && mediaKey !== it.key;
     const token = ++playToken;
     AE.init(); AE.resume();
     bridgeCall('requestAudioFocus');
     this.playing = true;
     this._ending = 0;
+    // رویداد ended قدیمی فقط هنگام تعویض واقعی قطعه نادیده گرفته شود (نه resume همان قطعه)
+    this._ignoreEndUntil = switchingTrack ? Date.now() + 800 : 0;
     this._xfArmed = false;
     AE.fadeReset();
     this.countPlay(it);
@@ -252,15 +288,16 @@ const PLAYER = {
     if (this.repeatOne(auto)) return;
     if (this.qIndex + 1 < this.queue.length) { this.qIndex++; this.pendingPos = null; this.playCurrent(); return; }
     if (STORE.repeat === 1) { this.qIndex = 0; this.pendingPos = null; this.playCurrent(); return; }
-    this.pause();
-    this.seekContent(0);
+    if (auto) { this.pause(); this.seekContent(0); return; }
+    // دکمهٔ بعدی در انتهای صف نباید مثل اسلایدبار عمل کند
+    toast('آخرین قطعهٔ صف است');
   },
   prev() {
     if (!this.queue.length) return;
-    if (this.contentPos() > 3) { this.seekContent(0); return; }
+    // دکمهٔ قبلی همیشه قطعهٔ قبلی را می‌آورد؛ عقب‌بردن داخل قطعه کار اسلایدبار است
     if (this.qIndex > 0) { this.qIndex--; this.pendingPos = null; this.playCurrent(); return; }
     if (STORE.repeat === 1) { this.qIndex = this.queue.length - 1; this.pendingPos = null; this.playCurrent(); return; }
-    this.seekContent(0);
+    toast('اولین قطعهٔ صف است');
   },
   repeatOne(auto) {
     if (STORE.repeat === 2 && auto) { this.seekContent(0); if (!this.playing) this.playCurrent(); return true; }
@@ -285,7 +322,11 @@ const PLAYER = {
     this.seek(t / effectiveRate());
   },
   onEnd() {
+    if (!audio.ended) return;
     const now = Date.now();
+    if (now < this._ignoreEndUntil) return;
+    const it = this.item();
+    if (!it || mediaKey !== it.key || audio.readyState < 2) return;
     if (now - this._ending < 600) return;
     this._ending = now;
     this.playing = false;
