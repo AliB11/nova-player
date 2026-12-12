@@ -258,6 +258,7 @@ const PLAYER = {
       toast('پخش این قطعه ممکن نشد');
       this.playing = false;
       updatePlayerUI();
+      this.syncService();
       saveSession();
     }
   },
@@ -455,6 +456,7 @@ function setSpeed(v) {
   STORE.speed = clamp(Number(v) || 1, 0.5, 2);
   PLAYER._xfArmed = false; AE.fadeReset();
   applyRateToAudio(); saveStore(); updatePlayerUI();
+  if (PLAYER.item()) PLAYER.syncService();
   if (route && route.name === 'settings') render();
   toast('سرعت پخش: ' + fa(String(STORE.speed).replace('.', '٫')) + '×');
 }
@@ -462,6 +464,7 @@ function setHz(hz) {
   STORE.settings.hz = clamp(Math.round(Number(hz) || 432), 400, 560);
   PLAYER._xfArmed = false; AE.fadeReset();
   applyRateToAudio(); saveStore(); updatePlayerUI();
+  if (PLAYER.item()) PLAYER.syncService();
   if (route && route.name === 'settings') render();
   toast('کوک: ' + fa(STORE.settings.hz) + ' هرتز');
 }

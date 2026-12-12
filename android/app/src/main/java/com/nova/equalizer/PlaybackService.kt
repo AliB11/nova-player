@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -17,7 +18,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.webkit.WebView
-import androidx.core.app.NotificationCompat
 import java.lang.ref.WeakReference
 
 /**
@@ -200,7 +200,13 @@ class PlaybackService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val playIcon = if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        builder
             .setContentTitle(title)
             .setContentText(if (artist.isNotEmpty()) artist else "نُوا پلیر")
             .setSmallIcon(android.R.drawable.ic_media_play)
@@ -208,14 +214,36 @@ class PlaybackService : Service() {
             .setContentIntent(contentIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setShowWhen(false)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .addAction(android.R.drawable.ic_media_previous, "قبلی", pending(ACTION_PREV))
-            .addAction(playIcon, if (playing) "توقف" else "پخش", pending(ACTION_TOGGLE))
-            .addAction(android.R.drawable.ic_media_next, "بعدی", pending(ACTION_NEXT))
-            .build()
+            .setPriority(Notification.PRIORITY_LOW)
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, android.R.drawable.ic_media_previous),
+                    "قبلی", pending(ACTION_PREV)
+                ).build()
+            )
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, playIcon),
+                    if (playing) "توقف" else "پخش", pending(ACTION_TOGGLE)
+                ).build()
+            )
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, android.R.drawable.ic_media_next),
+                    "بعدی", pending(ACTION_NEXT)
+                ).build()
+            )
+        session?.sessionToken?.let { token ->
+            builder.setStyle(
+                Notification.MediaStyle()
+                    .setMediaSession(token)
+                    .setShowActionsInCompactView(0, 1, 2)
+            )
+        }
+        return builder.build()
     }
 
     private fun releaseSession() {
