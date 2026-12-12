@@ -180,6 +180,12 @@ async function doAction(action, el) {
     }
     case 'clear-queue': confirmDialog('پاک کردن صف', 'همه آهنگ‌های صف حذف شوند؟ پخش متوقف می‌شود.', 'پاک کن', () => PLAYER.clearQueue()); break;
     case 'queue-remove': PLAYER.queueRemove(Number(el.dataset.index)); break;
+    case 'queue-move': {
+      const from = Number(el.dataset.index);
+      const to = from + Number(el.dataset.dir);
+      if (to > PLAYER.qIndex && to < PLAYER.queue.length) PLAYER.queueMove(from, to);
+      break;
+    }
     case 'reset-hidden': STORE.hidden = []; saveStore(); if (hasBridge('getAudioLibrary')) scanDeviceLibrary(true); render(); toast('آهنگ‌های پنهان بازنشانی شد'); break;
     case 'export-backup': exportBackup(); break;
     case 'import-backup': $('backupInput').click(); break;
@@ -311,6 +317,8 @@ function setupGlobalEvents() {
     }
     if ($('modal').open) return;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    // Space/Enter روی دکمه‌ها و لینک‌ها باید رفتار بومی خودشان را داشته باشند
+    if ((tag === 'BUTTON' || tag === 'A') && (e.key === ' ' || e.key === 'Enter')) return;
     const rowTarget = e.target.closest && e.target.closest('[data-row]');
     if (rowTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rowTarget.click(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); navigate('search'); setTimeout(() => { const s = $('searchInput'); if (s) s.focus(); }, 60); return; }

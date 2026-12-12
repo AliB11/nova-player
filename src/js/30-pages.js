@@ -385,7 +385,7 @@ function pageQueue() {
       return `<div class="queue-row" data-qindex="${PLAYER.qIndex + 1 + n}" draggable="true">
         <span class="drag-handle">${icon('drag')}</span>
         <span class="queue-row__body"><span class="queue-row__title">${esc(it.name)}</span><span class="queue-row__meta">${esc(it.artist || '')}</span></span>
-        <button class="icon-btn" type="button" data-action="queue-remove" data-index="${PLAYER.qIndex + 1 + n}" aria-label="حذف از صف">${icon('close')}</button></div>`;
+        <span class="inline"><button class="icon-btn" type="button" data-action="queue-move" data-index="${PLAYER.qIndex + 1 + n}" data-dir="-1" aria-label="بالا" ${n === 0 ? 'disabled' : ''}>${icon('chevron')}</button><button class="icon-btn" type="button" data-action="queue-move" data-index="${PLAYER.qIndex + 1 + n}" data-dir="1" aria-label="پایین" style="transform:rotate(180deg)" ${n === up.length - 1 ? 'disabled' : ''}>${icon('chevron')}</button><button class="icon-btn" type="button" data-action="queue-remove" data-index="${PLAYER.qIndex + 1 + n}" aria-label="حذف از صف">${icon('close')}</button></span></div>`;
     }).join('')}</div></section>`;
   }
   html += `</div>`;
