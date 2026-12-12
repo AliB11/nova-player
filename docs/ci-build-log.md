@@ -1,20 +1,22 @@
 # گزارش آخرین ساخت CI
 
-- زمان: 2026-12-11T23:05:59Z
-- کامیت: `da280d3210ea44c05d03d1c89fe51aa6338d92d7`
+- زمان: 2026-12-12T09:35:13Z
+- کامیت: `ed6a7e69785e9886e133f5ca90dcabbb6bf46f31`
 - نتیجه: `success`
 
 ## خطاهای مهم
 ```
+54:w: file:///home/runner/work/nova-player/nova-player/android/app/src/main/java/com/nova/equalizer/PlaybackService.kt:104:30 'static field FLAG_HANDLES_MEDIA_BUTTONS: Int' is deprecated. Deprecated in Java.
+55:w: file:///home/runner/work/nova-player/nova-player/android/app/src/main/java/com/nova/equalizer/PlaybackService.kt:105:34 'static field FLAG_HANDLES_TRANSPORT_CONTROLS: Int' is deprecated. Deprecated in Java.
 ```
 
 ## انتهای لاگ
 ```
-> Task :app:convertLinkedResourcesToProtoRelease
-> Task :app:validateSigningRelease
-> Task :app:writeReleaseAppMetadata
-> Task :app:writeReleaseSigningConfigVersions
+
 > Task :app:compileReleaseKotlin
+w: file:///home/runner/work/nova-player/nova-player/android/app/src/main/java/com/nova/equalizer/PlaybackService.kt:104:30 'static field FLAG_HANDLES_MEDIA_BUTTONS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/nova-player/nova-player/android/app/src/main/java/com/nova/equalizer/PlaybackService.kt:105:34 'static field FLAG_HANDLES_TRANSPORT_CONTROLS: Int' is deprecated. Deprecated in Java.
+
 > Task :app:compileReleaseJavaWithJavac NO-SOURCE
 > Task :app:generateReleaseLintVitalReportModel
 > Task :app:mergeReleaseGeneratedProguardFiles
@@ -33,6 +35,6 @@
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 43s
+BUILD SUCCESSFUL in 46s
 46 actionable tasks: 46 executed
 ```
