@@ -480,7 +480,7 @@ function pageVisuals() {
   let html = `<h1 class="visually-hidden">تماشا</h1><div class="viz-head">
     <button class="icon-btn" type="button" data-action="back" aria-label="بازگشت">${icon('chevron')}</button>
     <div class="viz-head__meta"><span class="chip">${esc(name)}</span><span class="viz-live ${PLAYER.playing ? 'is-on' : ''}"><span class="viz-live__dot"></span>${live}</span></div>
-    <div class="viz-head__actions"><div class="segmented">${[['orbit', 'مدار'], ['spectrum', 'طیف'], ['dust', 'غبار']].map(([v, n]) => `<button class="segmented__item ${UI.vizPreset === v ? 'is-active' : ''}" type="button" data-viz="${v}">${n}</button>`).join('')}</div><button class="icon-btn" type="button" data-action="viz-full" aria-label="تمام‌صفحه">${icon('expand')}</button></div>
+    <div class="viz-head__actions"><div class="segmented">${[['orbit', 'مدار'], ['blackhole', 'سیاهچاله'], ['spectrum', 'طیف'], ['dust', 'غبار']].map(([v, n]) => `<button class="segmented__item ${UI.vizPreset === v ? 'is-active' : ''}" type="button" data-viz="${v}">${n}</button>`).join('')}</div><button class="icon-btn" type="button" data-action="viz-full" aria-label="تمام‌صفحه">${icon('expand')}</button></div>
   </div>
   <div class="visuals-stage" id="vizStage"><canvas id="vizCanvas" aria-hidden="true"></canvas><div class="viz-badge"><span class="viz-badge__title">${esc(name)}</span><span class="viz-badge__meta">${esc(artist)}</span></div></div>
   <p class="meta muted" style="text-align:center;margin-block-start:var(--space-3)">${it ? 'ویژوالایزر با موسیقی در حال پخش زنده است؛ نشانگر را حرکت بده تا عمق تصویر تغییر کند.' : 'برای دیدن ویژوالایزر زنده، یک آهنگ پخش کن.'}</p>`;

@@ -146,6 +146,7 @@ function setupMediaEvents() {
       PLAYER.pendingPos = null;
     }
     updatePlayerUI();
+    PLAYER.syncService();
   });
   audio.addEventListener('ended', () => { if (PLAYER.playing) PLAYER.onEnd(); });
   audio.addEventListener('error', () => {
@@ -316,6 +317,7 @@ const PLAYER = {
     }
     updatePlayerUI();
     updateMediaSession();
+    this.syncService();
   },
   seekContent(t) {
     if (!isFinite(t)) return;
@@ -412,7 +414,17 @@ const PLAYER = {
   syncService() {
     const it = this.item();
     if (!hasBridge('startPlaybackService')) return;
-    bridgeCall('startPlaybackService', it ? it.name : '', it ? (it.artist || '') : '', this.playing);
+    bridgeCall(
+      'startPlaybackService',
+      it ? it.name : '',
+      it ? (it.artist || '') : '',
+      this.playing,
+      it ? (it.album || '') : '',
+      it ? (Number(it.albumId) || 0) : 0,
+      it ? itemContentDur(it) : 0,
+      it ? this.contentPos() : 0,
+      effectiveRate()
+    );
   },
   saveSession() {
     const it = this.item();
@@ -573,6 +585,8 @@ function updateLyricsHighlight() {
 
 /* --------------------------------------------------------- media session --- */
 function updateMediaSession() {
+  // در اپ اندروید، MediaSession بومی سرویس پخش مرجع است؛ دو سشن هم‌زمان نسازیم
+  if (hasBridge('startPlaybackService')) return;
   if (!('mediaSession' in navigator)) return;
   const it = PLAYER.item();
   if (!it) { try { navigator.mediaSession.metadata = null; } catch (e) {} return; }
@@ -591,6 +605,7 @@ function updateMediaSession() {
   } catch (e) {}
 }
 function setupMediaSession() {
+  if (hasBridge('startPlaybackService')) return;
   if (!('mediaSession' in navigator)) return;
   try {
     navigator.mediaSession.setActionHandler('play', () => { if (!PLAYER.playing) PLAYER.toggle(); });

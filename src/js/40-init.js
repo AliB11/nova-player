@@ -393,10 +393,15 @@ function setupNativeBridge() {
     navigate('now');
     render();
   };
-  window.__nativeAction = act => {
+  window.__nativeAction = (act, value) => {
     if (act === 'playpause') PLAYER.toggle();
+    else if (act === 'play') {
+      if (!PLAYER.playing) { if (PLAYER.item()) PLAYER.playCurrent(); else PLAYER.toggle(); }
+    }
+    else if (act === 'pause') { if (PLAYER.playing) PLAYER.pause(); }
     else if (act === 'next') PLAYER.next(false);
     else if (act === 'prev') PLAYER.prev();
+    else if (act === 'seek') PLAYER.seekContent(Number(value) || 0);
     else if (act === 'stop') PLAYER.pause();
   };
   window.__audioFocusLost = duck => {

@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
         private const val WEB_HOST = "appassets.androidplatform.net"
         private const val WEB_ORIGIN = "https://$WEB_HOST"
         private const val ALBUM_ART_URI = "content://media/external/audio/albumart"
-        private const val ASSET_VERSION = "211" // با versionName هم‌گام نگه داشته شود
+        private const val ASSET_VERSION = "220" // با versionName هم‌گام نگه داشته شود
         private const val TAG = "NovaPlayer"
         private const val MAX_TRACKS = 20000
         private const val CHUNK_SIZE = 180
@@ -84,7 +84,12 @@ class MainActivity : ComponentActivity() {
     private var playbackServiceStarted = false
     private var lastPlaybackTitle = "نُوا پلیر"
     private var lastPlaybackArtist = ""
+    private var lastPlaybackAlbum = ""
+    private var lastPlaybackAlbumId = 0L
     private var lastPlaybackPlaying = false
+    private var lastPlaybackDuration = 0.0
+    private var lastPlaybackPosition = 0.0
+    private var lastPlaybackSpeed = 1.0
 
     @Suppress("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -312,7 +317,12 @@ class MainActivity : ComponentActivity() {
             action = PlaybackService.ACTION_START
             putExtra("title", lastPlaybackTitle)
             putExtra("artist", lastPlaybackArtist)
+            putExtra("album", lastPlaybackAlbum)
+            putExtra("albumId", lastPlaybackAlbumId)
             putExtra("playing", lastPlaybackPlaying)
+            putExtra("duration", lastPlaybackDuration)
+            putExtra("position", lastPlaybackPosition)
+            putExtra("speed", lastPlaybackSpeed)
         }
         playbackServiceStarted = true
         try {
@@ -780,13 +790,27 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        /** شروع/به‌روزرسانی سرویس پخش پس‌زمینه + اعلان */
+        /** شروع/به‌روزرسانی سرویس پخش پس‌زمینه + اعلان + MediaSession ماشین */
         @JavascriptInterface
-        fun startPlaybackService(title: String, artist: String, playing: Boolean) {
+        fun startPlaybackService(
+            title: String,
+            artist: String,
+            playing: Boolean,
+            album: String,
+            albumId: Long,
+            duration: Double,
+            position: Double,
+            speed: Double
+        ) {
             runOnUiThread {
                 lastPlaybackTitle = title
                 lastPlaybackArtist = artist
                 lastPlaybackPlaying = playing
+                lastPlaybackAlbum = album
+                lastPlaybackAlbumId = albumId
+                lastPlaybackDuration = duration
+                lastPlaybackPosition = position
+                lastPlaybackSpeed = if (speed > 0.0) speed else 1.0
                 ensureNotificationPermission()
                 startPlaybackServiceInternal()
             }

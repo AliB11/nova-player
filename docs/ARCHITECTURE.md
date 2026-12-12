@@ -1,4 +1,4 @@
-# معماری نُوا پلیر ۲.۱
+# معماری نُوا پلیر ۲.۲
 
 ## ۱. شکل کلی
 
@@ -125,14 +125,14 @@ synth:<n>                          قطعهٔ تولیدی (جدا از LIB)
 - فایل صوتی باز‌شده از اپ دیگر را با `__openAudioUri` به صفحه می‌دهد.
 - `onBackPressedDispatcher` اول `window.__onBack()` (روتر) و اگر مصرف نشد، اپ را می‌بندد.
 
-`PlaybackService.kt`: سرویس پیش‌زمینه با کانال کم‌اهمیت، اعلان `NotificationCompat` با actions قبلی/پخش/بعدی و متن/وضعیت از JS. دستورها با `callJs("playpause"|"next"|"prev")` به صفحه می‌روند. فوکوس صوتی و توقف با جدا شدن هدفون در Activity است.
+`PlaybackService.kt`: سرویس پیش‌زمینه با کانال کم‌اهمیت، اعلان `NotificationCompat` با actions قبلی/پخش/بعدی و متن/وضعیت از JS. یک **MediaSession بومی** فعال با Metadata (عنوان/خواننده/آلبوم/مدت/کاور) و PlaybackState (وضعیت/موقعیت/سرعت) برای AVRCP خودرو، بلوتوث و صفحه قفل دارد. callbackهای `onPlay/onPause/onSkipToNext/onSkipToPrevious/onSeekTo` با `callJs(...)` به صفحه می‌روند. فوکوس صوتی و توقف با جدا شدن هدفون در Activity است.
 
-> MediaSessionCompat / کنترل صفحهٔ قفل در ۲.۱ پیاده نشده؛ در مستندات هم ادعا نمی‌شود.
+> Android Auto browse (MediaBrowserService) خارج از دامنه است؛ اما کنترل‌های AVRCP خودرو/بلوتوث از طریق MediaSession پیاده شده‌اند.
 
 ## ۷. وب/PWA و دسکتاپ
 
 - `manifest.webmanifest`: id، نام فارسی، start_url، scope، تم `#0b0d12`، آیکون ۱۹۲/۵۱۲، shortcuts.
-- `sw.js`: کش `nova-v5`، پیش‌کش `index.html`، manifest، آیکون‌ها، فونت و مارک؛ fallback آفلاین.
+- `sw.js`: کش `nova-v6`، پیش‌کش `index.html`، manifest، آیکون‌ها، فونت و مارک؛ fallback آفلاین.
 - `build-download.mjs`: `download/` → `public/`، APK، `index.html` → `public/app/`، `sw.js`، آیکون‌ها، `static/`، manifest با دو آیکون، تزریق نسخه/حجم/SHA-256 در صفحهٔ دانلود.
 - Electron: `desktop/main.js` پنجرهٔ بدون منوی مزاحم، F11 و کلیدهای مدیا؛ بسته شامل `main.js`, `index.html`, `icon.ico`, `static/**`؛ NSIS با نام `NovaPlayer-Setup-<version>.exe`.
 
