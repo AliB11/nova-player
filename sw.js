@@ -1,5 +1,5 @@
 /* نُوا پلیر — Service Worker: کش آفلاین پوسته اپ */
-const CACHE = 'nova-v5';
+const CACHE = 'nova-v6';
 const PRECACHE = ['./index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './static/fonts/Vazirmatn-Variable.woff2', './static/nova-mark.svg', './static/nova-icon.svg'];
 
 self.addEventListener('install', e => {

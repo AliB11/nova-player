@@ -1326,7 +1326,7 @@ dialog.sheet {
    Built into index.html by build-app.mjs. Edit src/js, not the generated file.
    ============================================================================ */
 
-const APP_VER = '2.1.1';
+const APP_VER = '2.2.0';
 const STORE_KEY = 'nova-v3';
 const LEGACY_KEY = 'nova-v2';
 const DEVICE_KEY = 'nova-deviceLib-v1';
@@ -2019,6 +2019,7 @@ function setupMediaEvents() {
       PLAYER.pendingPos = null;
     }
     updatePlayerUI();
+    PLAYER.syncService();
   });
   audio.addEventListener('ended', () => { if (PLAYER.playing) PLAYER.onEnd(); });
   audio.addEventListener('error', () => {
@@ -2189,6 +2190,7 @@ const PLAYER = {
     }
     updatePlayerUI();
     updateMediaSession();
+    this.syncService();
   },
   seekContent(t) {
     if (!isFinite(t)) return;
@@ -2285,7 +2287,17 @@ const PLAYER = {
   syncService() {
     const it = this.item();
     if (!hasBridge('startPlaybackService')) return;
-    bridgeCall('startPlaybackService', it ? it.name : '', it ? (it.artist || '') : '', this.playing);
+    bridgeCall(
+      'startPlaybackService',
+      it ? it.name : '',
+      it ? (it.artist || '') : '',
+      this.playing,
+      it ? (it.album || '') : '',
+      it ? (Number(it.albumId) || 0) : 0,
+      it ? itemContentDur(it) : 0,
+      it ? this.contentPos() : 0,
+      effectiveRate()
+    );
   },
   saveSession() {
     const it = this.item();
@@ -2446,6 +2458,8 @@ function updateLyricsHighlight() {
 
 /* --------------------------------------------------------- media session --- */
 function updateMediaSession() {
+  // در اپ اندروید، MediaSession بومی سرویس پخش مرجع است؛ دو سشن هم‌زمان نسازیم
+  if (hasBridge('startPlaybackService')) return;
   if (!('mediaSession' in navigator)) return;
   const it = PLAYER.item();
   if (!it) { try { navigator.mediaSession.metadata = null; } catch (e) {} return; }
@@ -2464,6 +2478,7 @@ function updateMediaSession() {
   } catch (e) {}
 }
 function setupMediaSession() {
+  if (hasBridge('startPlaybackService')) return;
   if (!('mediaSession' in navigator)) return;
   try {
     navigator.mediaSession.setActionHandler('play', () => { if (!PLAYER.playing) PLAYER.toggle(); });
@@ -3037,7 +3052,7 @@ function vizGrid(ctx, W, H, t, b, cx, cy, R) {
   }
   ctx.restore();
 }
-function vizShocks(ctx, shocks, cx, cy, R, dt) {
+function vizShocks(ctx, shocks, cx, cy, R, dt, flat) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (let i = shocks.length - 1; i >= 0; i--) {
@@ -3048,7 +3063,7 @@ function vizShocks(ctx, shocks, cx, cy, R, dt) {
     ctx.strokeStyle = vizA(s.col, s.a);
     ctx.lineWidth = Math.max(0.8, 2.6 * s.a);
     ctx.beginPath();
-    ctx.ellipse(cx, cy, s.r, s.r * 0.72, 0, 0, VIZ_TAU);
+    ctx.ellipse(cx, cy, s.r, s.r * (flat || 0.72), 0, 0, VIZ_TAU);
     ctx.stroke();
   }
   ctx.restore();
@@ -3087,6 +3102,7 @@ function startCanvas(canvas, preset, mini) {
   let raf = 0, W = 1, H = 1, DPR = 1, t0 = performance.now(), last = t0, lastDraw = 0;
   let px = 0, py = 0, tpx = 0, tpy = 0, beatPrev = 0;
   let stars = [], dust = [], orbiters = [], shocks = [], sparks = [], shooters = [], ringDust = [], streaks = [];
+  let bhParticles = [], bhJets = [];
   let spec = new Float32Array(128), miniSpec = new Float32Array(32);
   let bgVignette = null;
   const palette = VIZ;
@@ -3139,6 +3155,27 @@ function startCanvas(canvas, preset, mini) {
         sp: 0.18 + Math.random() * 0.45,
         z: 0.2 + Math.random() * 0.8,
         col: Math.random() < 0.65 ? VIZ.cyan : VIZ.gold
+      });
+    }
+    bhParticles = [];
+    const bhN = quality === 'low' ? 130 : quality === 'high' ? 360 : 250;
+    for (let i = 0; i < bhN; i++) {
+      bhParticles.push({
+        a: Math.random() * VIZ_TAU,
+        r: Math.pow(Math.random(), 0.85),
+        z: Math.random(),
+        sp: 0.35 + Math.random() * 1.1,
+        sz: 0.6 + Math.random() * 1.7
+      });
+    }
+    bhJets = [];
+    for (let i = 0; i < 34; i++) {
+      bhJets.push({
+        side: i % 2 ? 1 : -1,
+        off: (Math.random() - 0.5) * 0.7,
+        d: Math.random(),
+        sp: 0.12 + Math.random() * 0.35,
+        sz: 0.5 + Math.random() * 1.4
       });
     }
   }
@@ -3631,6 +3668,174 @@ function startCanvas(canvas, preset, mini) {
     vizShocks(ctx, shocks, cx, cy, R, dt);
   }
 
+  function drawBlackhole(t, b, wave, cx, cy, R, dt) {
+    const rh = R * 0.30 * (1 + b.bass * 0.025);
+    const inner = rh * 1.45, outer = R * 1.35;
+    const tilt = -0.14;
+
+    // relativistic jets behind the disk
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const side of [-1, 1]) {
+      const len = R * 1.95 * (0.75 + b.level * 0.5);
+      const grad = ctx.createLinearGradient(0, 0, 0, side * len);
+      grad.addColorStop(0, vizA(VIZ.white, 0.26 + b.bass * 0.12));
+      grad.addColorStop(0.18, vizA(VIZ.cyan, 0.14));
+      grad.addColorStop(0.55, vizA(VIZ.violet, 0.055));
+      grad.addColorStop(1, vizA(VIZ.violet, 0));
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(-rh * 0.12, 0);
+      ctx.lineTo(-rh * 0.62, side * len);
+      ctx.lineTo(rh * 0.62, side * len);
+      ctx.lineTo(rh * 0.12, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    for (const j of bhJets) {
+      j.d += dt * j.sp * (0.5 + b.level * 1.6);
+      if (j.d > 1) { j.d = 0; j.off = (Math.random() - 0.5) * 0.7; }
+      const y = j.side * R * 1.95 * j.d;
+      const x = j.off * rh * (0.6 + j.d * 2.6);
+      ctx.fillStyle = vizA(j.d < 0.35 ? VIZ.white : VIZ.cyan, (1 - j.d) * (0.28 + b.level * 0.5));
+      ctx.beginPath(); ctx.arc(x, y, j.sz * (1 - j.d * 0.5), 0, VIZ_TAU); ctx.fill();
+    }
+    ctx.restore();
+
+    // accretion disk — a flattened, turbulent plane
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(tilt);
+    ctx.scale(1, 0.34);
+    ctx.globalCompositeOperation = 'lighter';
+    const glow = ctx.createRadialGradient(0, 0, inner * 0.65, 0, 0, outer * 1.05);
+    glow.addColorStop(0, vizA(VIZ.white, 0.08));
+    glow.addColorStop(0.22, vizA(VIZ.gold, 0.24 + b.bass * 0.16));
+    glow.addColorStop(0.55, vizA(VIZ.ember, 0.13 + b.mid * 0.08));
+    glow.addColorStop(1, vizA(VIZ.violet, 0));
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, outer * 1.05, 0, VIZ_TAU); ctx.fill();
+    for (let k = 0; k < 12; k++) {
+      const rr = inner + (outer - inner) * (k / 12);
+      const u = k / 12;
+      const col = u < 0.28 ? VIZ.gold : u < 0.62 ? VIZ.ember : VIZ.violet;
+      ctx.strokeStyle = vizA(col, 0.16 + b.level * 0.15 + b.beat * 0.1);
+      ctx.lineWidth = 2.5 + (1 - u) * 6;
+      const rot = t * (0.9 - u * 0.55) + k * 1.3;
+      for (let s = 0; s < 4; s++) {
+        const a0 = rot + s * VIZ_TAU / 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, rr, a0, a0 + 0.45 + 0.2 * Math.sin(t + k));
+        ctx.stroke();
+      }
+    }
+    // relativistic beaming — the approaching side is brighter and whiter
+    const spotX = (inner + outer) / 2;
+    const spot = ctx.createRadialGradient(spotX, 0, 0, spotX, 0, (outer - inner) * 0.62);
+    spot.addColorStop(0, vizA(VIZ.white, 0.22 + b.level * 0.18));
+    spot.addColorStop(0.35, vizA(VIZ.gold, 0.16 + b.bass * 0.12));
+    spot.addColorStop(0.72, vizA(VIZ.cyan, 0.06));
+    spot.addColorStop(1, vizA(VIZ.cyan, 0));
+    ctx.fillStyle = spot;
+    ctx.beginPath(); ctx.arc(spotX, 0, (outer - inner) * 0.62, 0, VIZ_TAU); ctx.fill();
+    for (const p of bhParticles) {
+      p.a += dt * p.sp * (0.35 + b.level * 2.6 + b.beat * 1.8);
+      p.r -= dt * 0.006 * (0.35 + b.level);
+      if (p.r < 0.02) p.r = 1;
+      const rr = inner + p.r * (outer - inner);
+      const x = Math.cos(p.a) * rr, y = Math.sin(p.a) * rr;
+      const beam = 0.5 + 0.5 * Math.max(0, Math.cos(p.a));
+      const col = rr < inner + (outer - inner) * 0.3 ? VIZ.white : rr < inner + (outer - inner) * 0.62 ? VIZ.gold : VIZ.violet;
+      const al = (0.22 + p.z * 0.6) * (0.55 + beam * 0.65) * (0.58 + b.level * 0.8);
+      ctx.strokeStyle = vizA(col, al);
+      ctx.lineWidth = p.sz * (0.7 + beam * 0.9);
+      const a2 = p.a - 0.035;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a2) * rr, Math.sin(a2) * rr); ctx.lineTo(x, y); ctx.stroke();
+      if (p.z > 0.9) {
+        ctx.fillStyle = vizA(VIZ.white, al);
+        ctx.beginPath(); ctx.arc(x, y, p.sz, 0, VIZ_TAU); ctx.fill();
+      }
+    }
+    // hot inner rim
+    ctx.strokeStyle = vizA(VIZ.white, 0.55 + b.bass * 0.2);
+    ctx.lineWidth = 2.2 + b.beat * 1.4;
+    ctx.beginPath(); ctx.arc(0, 0, inner, 0, VIZ_TAU); ctx.stroke();
+    ctx.restore();
+
+    // event horizon — the shadow that bends everything around it
+    const shadow = ctx.createRadialGradient(cx, cy, rh * 0.25, cx, cy, rh * 1.02);
+    shadow.addColorStop(0, 'rgba(0,0,0,1)');
+    shadow.addColorStop(0.78, 'rgba(1,2,6,0.98)');
+    shadow.addColorStop(1, vizA(VIZ.violet, 0.3));
+    ctx.fillStyle = shadow;
+    ctx.beginPath(); ctx.arc(cx, cy, rh * 1.02, 0, VIZ_TAU); ctx.fill();
+
+    // photon ring
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const ringGlow = ctx.createRadialGradient(cx, cy, rh * 0.9, cx, cy, rh * 1.32);
+    ringGlow.addColorStop(0, vizA(VIZ.white, 0));
+    ringGlow.addColorStop(0.55, vizA(VIZ.gold, 0.24 + b.beat * 0.16));
+    ringGlow.addColorStop(0.78, vizA(VIZ.white, 0.26 + b.bass * 0.18));
+    ringGlow.addColorStop(1, vizA(VIZ.accent, 0));
+    ctx.fillStyle = ringGlow;
+    ctx.beginPath(); ctx.arc(cx, cy, rh * 1.32, 0, VIZ_TAU); ctx.fill();
+    ctx.strokeStyle = vizA(VIZ.white, 0.6 + b.beat * 0.25);
+    ctx.lineWidth = 1.3 + b.beat * 1.6;
+    ctx.beginPath(); ctx.arc(cx, cy, rh * 1.06, 0, VIZ_TAU); ctx.stroke();
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.arc(cx, cy, rh * 1.16, 0, VIZ_TAU); ctx.stroke();
+    ctx.restore();
+
+    // lensed upper arc + front edge of the disk
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(tilt);
+    ctx.globalCompositeOperation = 'lighter';
+    const arcGrad = ctx.createLinearGradient(-rh * 2, 0, rh * 2, 0);
+    arcGrad.addColorStop(0, vizA(VIZ.accent, 0));
+    arcGrad.addColorStop(0.25, vizA(VIZ.gold, 0.5));
+    arcGrad.addColorStop(0.5, vizA(VIZ.white, 0.75));
+    arcGrad.addColorStop(0.75, vizA(VIZ.cyan, 0.45));
+    arcGrad.addColorStop(1, vizA(VIZ.violet, 0));
+    ctx.strokeStyle = arcGrad;
+    ctx.lineWidth = 2.2 + b.beat * 1.5;
+    ctx.beginPath(); ctx.arc(0, 0, rh * 1.28, Math.PI * 1.04, Math.PI * 1.96); ctx.stroke();
+    ctx.globalAlpha = 0.4;
+    ctx.beginPath(); ctx.arc(0, 0, rh * 1.62, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.scale(1, 0.34);
+    const front = ctx.createLinearGradient(-rh * 2, 0, rh * 2, 0);
+    front.addColorStop(0, vizA(VIZ.gold, 0));
+    front.addColorStop(0.3, vizA(VIZ.gold, 0.8));
+    front.addColorStop(0.5, vizA(VIZ.white, 0.95));
+    front.addColorStop(0.7, vizA(VIZ.cyan, 0.7));
+    front.addColorStop(1, vizA(VIZ.violet, 0));
+    ctx.strokeStyle = front;
+    ctx.lineWidth = 4 + b.beat * 2;
+    ctx.beginPath(); ctx.arc(0, 0, rh * 1.32, 0.05, Math.PI - 0.05); ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+
+    // lensed starlight ring
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 70; i++) {
+      const a = i / 70 * VIZ_TAU + t * 0.018;
+      const rr = rh * (1.45 + 0.08 * Math.sin(i * 2.1 + t));
+      const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.7 + i));
+      ctx.fillStyle = vizA(i % 7 === 0 ? VIZ.cyan : VIZ.white, 0.12 + tw * 0.45);
+      ctx.beginPath(); ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr * (0.9 + 0.1 * Math.sin(a)), 1 + tw * 1.2, 0, VIZ_TAU); ctx.fill();
+    }
+    ctx.restore();
+
+    vizShocks(ctx, shocks, cx, cy, R, dt, 0.34);
+  }
+
   function drawMini(t, b) {
     ctx.clearRect(0, 0, W, H);
     const n = 32, gap = W / n;
@@ -3683,7 +3888,9 @@ function startCanvas(canvas, preset, mini) {
     }
 
     const cx = W / 2 + px * 8, cy = H / 2 + py * 5;
-    const R = Math.min(W, H) * (preset === 'dust' ? 0.3 : 0.33);
+    const R = preset === 'blackhole'
+      ? Math.min(W * 0.36, H * 0.42)
+      : Math.min(W, H) * (preset === 'dust' ? 0.3 : 0.33);
     vizFreq(data, 128, sr, fft, spec, t, true);
     if (b.beat > 0.68 && beatPrev < 0.6) spawnBeat(cx, cy, R, b);
     beatPrev = b.beat;
@@ -3693,6 +3900,7 @@ function startCanvas(canvas, preset, mini) {
     vizBackdrop(ctx, W, H, t, b, cx, cy, stars, px, py);
     if (preset === 'spectrum') drawSpectrum(t, b, wave, cx, cy, R, dt);
     else if (preset === 'dust') drawDust(t, b, wave, cx, cy, R, dt);
+    else if (preset === 'blackhole') drawBlackhole(t, b, wave, cx, cy, R, dt);
     else drawOrbit(t, b, wave, cx, cy, R, dt);
     drawSparks(dt);
     ctx.save();
@@ -4222,7 +4430,7 @@ function pageVisuals() {
   let html = `<h1 class="visually-hidden">تماشا</h1><div class="viz-head">
     <button class="icon-btn" type="button" data-action="back" aria-label="بازگشت">${icon('chevron')}</button>
     <div class="viz-head__meta"><span class="chip">${esc(name)}</span><span class="viz-live ${PLAYER.playing ? 'is-on' : ''}"><span class="viz-live__dot"></span>${live}</span></div>
-    <div class="viz-head__actions"><div class="segmented">${[['orbit', 'مدار'], ['spectrum', 'طیف'], ['dust', 'غبار']].map(([v, n]) => `<button class="segmented__item ${UI.vizPreset === v ? 'is-active' : ''}" type="button" data-viz="${v}">${n}</button>`).join('')}</div><button class="icon-btn" type="button" data-action="viz-full" aria-label="تمام‌صفحه">${icon('expand')}</button></div>
+    <div class="viz-head__actions"><div class="segmented">${[['orbit', 'مدار'], ['blackhole', 'سیاهچاله'], ['spectrum', 'طیف'], ['dust', 'غبار']].map(([v, n]) => `<button class="segmented__item ${UI.vizPreset === v ? 'is-active' : ''}" type="button" data-viz="${v}">${n}</button>`).join('')}</div><button class="icon-btn" type="button" data-action="viz-full" aria-label="تمام‌صفحه">${icon('expand')}</button></div>
   </div>
   <div class="visuals-stage" id="vizStage"><canvas id="vizCanvas" aria-hidden="true"></canvas><div class="viz-badge"><span class="viz-badge__title">${esc(name)}</span><span class="viz-badge__meta">${esc(artist)}</span></div></div>
   <p class="meta muted" style="text-align:center;margin-block-start:var(--space-3)">${it ? 'ویژوالایزر با موسیقی در حال پخش زنده است؛ نشانگر را حرکت بده تا عمق تصویر تغییر کند.' : 'برای دیدن ویژوالایزر زنده، یک آهنگ پخش کن.'}</p>`;
@@ -4629,10 +4837,15 @@ function setupNativeBridge() {
     navigate('now');
     render();
   };
-  window.__nativeAction = act => {
+  window.__nativeAction = (act, value) => {
     if (act === 'playpause') PLAYER.toggle();
+    else if (act === 'play') {
+      if (!PLAYER.playing) { if (PLAYER.item()) PLAYER.playCurrent(); else PLAYER.toggle(); }
+    }
+    else if (act === 'pause') { if (PLAYER.playing) PLAYER.pause(); }
     else if (act === 'next') PLAYER.next(false);
     else if (act === 'prev') PLAYER.prev();
+    else if (act === 'seek') PLAYER.seekContent(Number(value) || 0);
     else if (act === 'stop') PLAYER.pause();
   };
   window.__audioFocusLost = duck => {
