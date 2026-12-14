@@ -1326,7 +1326,7 @@ dialog.sheet {
    Built into index.html by build-app.mjs. Edit src/js, not the generated file.
    ============================================================================ */
 
-const APP_VER = '2.2.1';
+const APP_VER = '2.3.0';
 const STORE_KEY = 'nova-v3';
 const LEGACY_KEY = 'nova-v2';
 const DEVICE_KEY = 'nova-deviceLib-v1';
@@ -1372,7 +1372,7 @@ const DEFAULT_STORE = {
   eq: { preset: 'flat', gains: [0, 0, 0, 0, 0] },
   hidden: [],
   imported: [],
-  ui: { libraryTab: 'songs', sort: 'title', recentSearches: [] },
+  ui: { libraryTab: 'songs', sort: 'title', sortDir: 1, recentSearches: [] },
   volume: 0.8,
   muted: false,
   shuffle: false,
@@ -1463,7 +1463,10 @@ function sanitizeStore(s) {
   const ui = (src.ui && typeof src.ui === 'object') ? src.ui : {};
   out.ui = {
     libraryTab: ['songs', 'albums', 'artists', 'folders'].includes(ui.libraryTab) ? ui.libraryTab : 'songs',
-    sort: ['title', 'artist', 'album', 'duration', 'recent', 'plays', 'added'].includes(ui.sort) ? ui.sort : 'title',
+    sort: ['title', 'artist', 'album', 'folder', 'duration', 'recent', 'plays', 'added'].includes(ui.sort) ? ui.sort : 'title',
+    sortDir: (ui.sortDir === -1 || ui.sortDir === 1)
+      ? ui.sortDir
+      : (['added', 'recent', 'plays', 'duration'].includes(ui.sort) ? -1 : 1),
     recentSearches: Array.isArray(ui.recentSearches) ? ui.recentSearches.filter(x => typeof x === 'string').slice(0, 8) : []
   };
   const vol = Number(src.volume);
@@ -1681,8 +1684,8 @@ function localItemFromMeta(m) {
     dbKey: m.id, name: m.title || m.name || fileBase(m.fileName || ''),
     artist: m.artist || '', album: m.album || '', dur: Number(m.dur) || 0,
     rawDur: Number(m.dur) || 0, art: m.art || null, size: m.size || 0,
-    lastModified: m.lastModified || 0, folder: m.folder || '', fileName: m.fileName || '',
-    mime: m.mime || ''
+    lastModified: m.lastModified || 0, addedAt: Number(m.addedAt) || Number(m.lastModified) || 0,
+    folder: m.folder || '', fileName: m.fileName || '', mime: m.mime || ''
   };
 }
 
@@ -1707,8 +1710,9 @@ async function importAudioFiles(files, folderLabel) {
       const meta = {
         id: uid(), key, fileName: f.name, name: tags.title || base,
         title: tags.title || base, artist: tags.artist || '', album: tags.album || '',
-        size: f.size, lastModified: f.lastModified || 0, mime: f.type || '',
-        dur: dur || 0, art, folder: folderLabel || dirname(f.webkitRelativePath || '')
+        size: f.size, lastModified: f.lastModified || 0, addedAt: Date.now(),
+        mime: f.type || '', dur: dur || 0, art,
+        folder: folderLabel || dirname(f.webkitRelativePath || '')
       };
       await idbPutFile(meta, f);
       const it = localItemFromMeta(meta);
@@ -1749,7 +1753,8 @@ function deviceItemFrom(t) {
     name: t.title || 'بدون نام', artist: t.artist || '', album: t.album || '',
     albumId: Number(t.albumId) || 0, path, folder: t.folder || dirname(path) || 'حافظه گوشی',
     art: Number(t.albumId) ? MEDIA_BASE + '/art/' + t.albumId : null,
-    rawDur: Number(t.duration) || 0, dur: Number(t.duration) || 0
+    rawDur: Number(t.duration) || 0, dur: Number(t.duration) || 0,
+    addedAt: Number(t.addedAt) || 0
   };
 }
 
@@ -1773,6 +1778,7 @@ function addDeviceItems(arr) {
       it.art = Number(t.albumId) ? MEDIA_BASE + '/art/' + t.albumId : null;
       it.rawDur = Number(t.duration) || it.rawDur || 0;
       it.dur = it.rawDur;
+      it.addedAt = Number(t.addedAt) || it.addedAt || 0;
     }
     next.push(it);
   }
@@ -1782,7 +1788,7 @@ function addDeviceItems(arr) {
     localStorage.setItem(DEVICE_KEY, JSON.stringify((Array.isArray(arr) ? arr : []).slice(0, 8000).map(t => ({
       id: t.id, title: t.title || '', artist: t.artist || '', album: t.album || '',
       albumId: Number(t.albumId) || 0, duration: Number(t.duration) || 0,
-      path: t.path || '', folder: t.folder || ''
+      path: t.path || '', folder: t.folder || '', addedAt: Number(t.addedAt) || 0
     }))));
   } catch (e) {}
   saveStore();
@@ -1854,13 +1860,24 @@ function libraryItems() {
 }
 function sortItems(list) {
   const sort = STORE.ui.sort || 'title';
+  const dir = STORE.ui.sortDir === -1 ? -1 : 1;
   const arr = list.slice();
-  if (sort === 'title') arr.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fa'));
-  else if (sort === 'artist') arr.sort((a, b) => (a.artist || '').localeCompare(b.artist || '', 'fa') || (a.name || '').localeCompare(b.name || '', 'fa'));
-  else if (sort === 'album') arr.sort((a, b) => (a.album || '').localeCompare(b.album || '', 'fa') || (a.name || '').localeCompare(b.name || '', 'fa'));
-  else if (sort === 'duration') arr.sort((a, b) => itemContentDur(b) - itemContentDur(a));
-  else if (sort === 'recent') arr.sort((a, b) => ((STORE.stats[b.key] || {}).last || 0) - ((STORE.stats[a.key] || {}).last || 0));
-  else if (sort === 'plays') arr.sort((a, b) => ((STORE.stats[b.key] || {}).plays || 0) - ((STORE.stats[a.key] || {}).plays || 0));
+  const text = (a, b) => String(a || '').localeCompare(String(b || ''), 'fa', { numeric: true, sensitivity: 'base' });
+  const stat = (it, field) => Number((STORE.stats[it.key] || {})[field]) || 0;
+  const cmp = (a, b) => {
+    let d = 0;
+    if (sort === 'title') d = text(a.name, b.name);
+    else if (sort === 'artist') d = text(a.artist, b.artist) || text(a.name, b.name);
+    else if (sort === 'album') d = text(a.album, b.album) || text(a.name, b.name);
+    else if (sort === 'folder') d = text(a.folder, b.folder) || text(a.name, b.name);
+    else if (sort === 'duration') d = itemContentDur(a) - itemContentDur(b);
+    else if (sort === 'recent') d = stat(a, 'last') - stat(b, 'last');
+    else if (sort === 'plays') d = stat(a, 'plays') - stat(b, 'plays');
+    else if (sort === 'added') d = (Number(a.addedAt) || 0) - (Number(b.addedAt) || 0);
+    if (!d) d = text(a.name, b.name);
+    return d * dir;
+  };
+  arr.sort(cmp);
   return arr;
 }
 function missingPlaylistKeys(pl) { return (pl.keys || []).filter(k => !MAP.has(k)); }
@@ -4083,6 +4100,29 @@ function pageHome() {
 }
 
 /* --------------------------------------------------------------- library --- */
+function sortGroupEntries(entries, labelOf, itemsOf) {
+  const sort = STORE.ui.sort || 'title';
+  const dir = STORE.ui.sortDir === -1 ? -1 : 1;
+  const text = (a, b) => String(a || '').localeCompare(String(b || ''), 'fa', { numeric: true, sensitivity: 'base' });
+  const metric = items => {
+    if (sort === 'added') return Math.max(0, ...items.map(it => Number(it.addedAt) || 0));
+    if (sort === 'recent') return Math.max(0, ...items.map(it => Number((STORE.stats[it.key] || {}).last) || 0));
+    if (sort === 'plays') return items.reduce((sum, it) => sum + (Number((STORE.stats[it.key] || {}).plays) || 0), 0);
+    if (sort === 'duration') return items.reduce((sum, it) => sum + itemContentDur(it), 0);
+    return 0;
+  };
+  return entries.slice().sort((ga, gb) => {
+    const a = itemsOf(ga), b = itemsOf(gb);
+    let d = 0;
+    if (['added', 'recent', 'plays', 'duration'].includes(sort)) d = metric(a) - metric(b);
+    else if (sort === 'artist') d = text(a[0]?.artist, b[0]?.artist);
+    else if (sort === 'folder') d = text(a[0]?.folder, b[0]?.folder);
+    else d = text(labelOf(ga), labelOf(gb));
+    if (!d) d = text(labelOf(ga), labelOf(gb));
+    return d * dir;
+  });
+}
+
 function pageLibrary(tab) {
   const allowed = ['songs', 'albums', 'artists', 'folders'];
   if (!allowed.includes(tab)) tab = 'songs';
@@ -4098,9 +4138,9 @@ function pageLibrary(tab) {
       return `<a class="tab ${tab === k ? 'is-active' : ''}" href="#/library/${k}">${n}<span class="tab__count">${fa(c)}</span></a>`;
     }).join('')}</div>`;
   html += `<div class="toolbar"><label class="search-field" style="flex:1 1 240px;max-width:420px">${icon('search')}<input id="libSearch" type="search" placeholder="جستجو در کتابخانه…" aria-label="جستجو در کتابخانه"></label><div class="toolbar__spacer"></div>
-    <select class="select" id="sortSel" aria-label="مرتب‌سازی" style="max-width:190px">
-      ${[['title', 'نام'], ['artist', 'خواننده'], ['album', 'آلبوم'], ['duration', 'مدت'], ['recent', 'اخیر'], ['plays', 'پرتکرار'], ['added', 'افزودن']].map(([v, n]) => `<option value="${v}" ${STORE.ui.sort === v ? 'selected' : ''}>${n}</option>`).join('')}
-    </select></div>`;
+    <select class="select" id="sortSel" aria-label="مرتب‌سازی" style="max-width:210px">
+      ${[['title', 'نام'], ['artist', 'خواننده'], ['album', 'آلبوم'], ['folder', 'پوشه'], ['added', 'زمان افزودن'], ['recent', 'آخرین پخش'], ['plays', 'تعداد پخش'], ['duration', 'مدت']].map(([v, n]) => `<option value="${v}" ${STORE.ui.sort === v ? 'selected' : ''}>${n}</option>`).join('')}
+    </select><button class="icon-btn" type="button" data-action="sort-dir" aria-label="${STORE.ui.sortDir === -1 ? 'نزولی' : 'صعودی'}" title="${STORE.ui.sortDir === -1 ? 'نزولی' : 'صعودی'}"><span style="display:inline-flex;transform:rotate(${STORE.ui.sortDir === -1 ? '90' : '-90'}deg)">${icon('chevron')}</span></button></div>`;
   html += selectionBar();
   if (!all.length) {
     html += `<div class="surface">${emptyHTML('کتابخانه خالی است', 'فایل‌ها را اضافه کن یا کتابخانه گوشی را اسکن کن.', `${addFilesBtn(true)}${scanBtn()}`)}</div>`;
@@ -4113,22 +4153,29 @@ function pageLibrary(tab) {
     html += songsList(all);
   } else if (tab === 'albums') {
     const groups = groupBy(all, albumKeyOf);
-    html += `<div class="card-grid">${[...groups.values()].sort((a, b) => (a[0].album || '').localeCompare(b[0].album || '', 'fa')).map(g => albumCard(g[0], { count: g.length })).join('')}</div>`;
+    const entries = sortGroupEntries([...groups.values()], g => g[0].album || 'بدون آلبوم', g => g);
+    html += `<div class="card-grid">${entries.map(g => albumCard(g[0], { count: g.length })).join('')}</div>`;
   } else if (tab === 'artists') {
     const groups = groupBy(all, i => i.artist || 'بدون خواننده');
-    html += `<div class="card-grid">${[...groups.values()].sort((a, b) => (a[0].artist || '').localeCompare(b[0].artist || '', 'fa')).map(g => {
+    const entries = sortGroupEntries([...groups.values()], g => g[0].artist || 'بدون خواننده', g => g);
+    html += `<div class="card-grid">${entries.map(g => {
       const name = g[0].artist || 'بدون خواننده';
       return `<a class="album-card" href="#/artist/${encodeURIComponent(name)}"><span class="album-card__art artist-art">${artHTML(g[0], 'cover')}</span><span class="album-card__title">${esc(name)}</span><span class="album-card__meta">${fa(g.length)} آهنگ</span></a>`;
     }).join('')}</div>`;
   } else {
     const groups = groupBy(all, i => i.folder || 'فایل‌های من');
-    html += `<div class="list">${[...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fa')).map(([folder, items]) => `<a class="row" href="#/folder/${encodeURIComponent(folder)}" data-link><span class="row__art">${icon('folder')}</span><span class="row__body"><span class="row__title">${esc(folder)}</span><span class="row__meta">${fa(items.length)} آهنگ</span></span><span class="row__duration">›</span></a>`).join('')}</div>`;
+    const entries = sortGroupEntries([...groups.entries()].map(([name, items]) => ({ name, items })), g => g.name, g => g.items);
+    html += `<div class="list">${entries.map(g => `<a class="row" href="#/folder/${encodeURIComponent(g.name)}" data-link><span class="row__art">${icon('folder')}</span><span class="row__body"><span class="row__title">${esc(g.name)}</span><span class="row__meta">${fa(g.items.length)} آهنگ</span></span><span class="row__duration">›</span></a>`).join('')}</div>`;
   }
   UI.after = () => {
     const s = $('libSearch');
     if (s) s.addEventListener('keydown', e => { if (e.key === 'Enter' && s.value.trim()) navigate('search?q=' + encodeURIComponent(s.value.trim())); });
     const sort = $('sortSel');
-    if (sort) sort.addEventListener('change', () => { STORE.ui.sort = sort.value; saveStore(); render(); });
+    if (sort) sort.addEventListener('change', () => {
+      STORE.ui.sort = sort.value;
+      STORE.ui.sortDir = ['added', 'recent', 'plays', 'duration'].includes(sort.value) ? -1 : 1;
+      saveStore(); render();
+    });
   };
   return html;
 }
@@ -4649,6 +4696,7 @@ async function doAction(action, el) {
     case 'play-context': playContext(false); break;
     case 'shuffle-context': playContext(true); break;
     case 'select-mode': UI.selectMode = !UI.selectMode; if (!UI.selectMode) UI.selection.clear(); render(); break;
+    case 'sort-dir': STORE.ui.sortDir = STORE.ui.sortDir === -1 ? 1 : -1; saveStore(); render(); toast(STORE.ui.sortDir === -1 ? 'مرتب‌سازی نزولی' : 'مرتب‌سازی صعودی'); break;
     case 'new-playlist': createPlaylist(); break;
     case 'back': goBack(); break;
     case 'viz-full': {
@@ -4889,7 +4937,7 @@ function setupNativeBridge() {
     const key = 'imported:' + proxy;
     if (!MAP.has(key)) addItem({
       type: 'imported', key, uri: proxy, name: name || 'فایل خارجی', artist: '', album: '',
-      folder: 'باز‌شده از سیستم', path: '', art: null, rawDur: 0, dur: 0
+      folder: 'باز‌شده از سیستم', path: '', art: null, rawDur: 0, dur: 0, addedAt: Date.now()
     });
     PLAYER.playKeys([key], key, 'فایل خارجی');
     navigate('now');

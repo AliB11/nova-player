@@ -155,6 +155,7 @@ async function doAction(action, el) {
     case 'play-context': playContext(false); break;
     case 'shuffle-context': playContext(true); break;
     case 'select-mode': UI.selectMode = !UI.selectMode; if (!UI.selectMode) UI.selection.clear(); render(); break;
+    case 'sort-dir': STORE.ui.sortDir = STORE.ui.sortDir === -1 ? 1 : -1; saveStore(); render(); toast(STORE.ui.sortDir === -1 ? 'مرتب‌سازی نزولی' : 'مرتب‌سازی صعودی'); break;
     case 'new-playlist': createPlaylist(); break;
     case 'back': goBack(); break;
     case 'viz-full': {
@@ -395,7 +396,7 @@ function setupNativeBridge() {
     const key = 'imported:' + proxy;
     if (!MAP.has(key)) addItem({
       type: 'imported', key, uri: proxy, name: name || 'فایل خارجی', artist: '', album: '',
-      folder: 'باز‌شده از سیستم', path: '', art: null, rawDur: 0, dur: 0
+      folder: 'باز‌شده از سیستم', path: '', art: null, rawDur: 0, dur: 0, addedAt: Date.now()
     });
     PLAYER.playKeys([key], key, 'فایل خارجی');
     navigate('now');
