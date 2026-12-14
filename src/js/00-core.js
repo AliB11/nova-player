@@ -4,7 +4,7 @@
    Built into index.html by build-app.mjs. Edit src/js, not the generated file.
    ============================================================================ */
 
-const APP_VER = '2.2.1';
+const APP_VER = '2.3.0';
 const STORE_KEY = 'nova-v3';
 const LEGACY_KEY = 'nova-v2';
 const DEVICE_KEY = 'nova-deviceLib-v1';
@@ -50,7 +50,7 @@ const DEFAULT_STORE = {
   eq: { preset: 'flat', gains: [0, 0, 0, 0, 0] },
   hidden: [],
   imported: [],
-  ui: { libraryTab: 'songs', sort: 'title', recentSearches: [] },
+  ui: { libraryTab: 'songs', sort: 'title', sortDir: 1, recentSearches: [] },
   volume: 0.8,
   muted: false,
   shuffle: false,
@@ -141,7 +141,10 @@ function sanitizeStore(s) {
   const ui = (src.ui && typeof src.ui === 'object') ? src.ui : {};
   out.ui = {
     libraryTab: ['songs', 'albums', 'artists', 'folders'].includes(ui.libraryTab) ? ui.libraryTab : 'songs',
-    sort: ['title', 'artist', 'album', 'duration', 'recent', 'plays', 'added'].includes(ui.sort) ? ui.sort : 'title',
+    sort: ['title', 'artist', 'album', 'folder', 'duration', 'recent', 'plays', 'added'].includes(ui.sort) ? ui.sort : 'title',
+    sortDir: (ui.sortDir === -1 || ui.sortDir === 1)
+      ? ui.sortDir
+      : (['added', 'recent', 'plays', 'duration'].includes(ui.sort) ? -1 : 1),
     recentSearches: Array.isArray(ui.recentSearches) ? ui.recentSearches.filter(x => typeof x === 'string').slice(0, 8) : []
   };
   const vol = Number(src.volume);
@@ -359,8 +362,8 @@ function localItemFromMeta(m) {
     dbKey: m.id, name: m.title || m.name || fileBase(m.fileName || ''),
     artist: m.artist || '', album: m.album || '', dur: Number(m.dur) || 0,
     rawDur: Number(m.dur) || 0, art: m.art || null, size: m.size || 0,
-    lastModified: m.lastModified || 0, folder: m.folder || '', fileName: m.fileName || '',
-    mime: m.mime || ''
+    lastModified: m.lastModified || 0, addedAt: Number(m.addedAt) || Number(m.lastModified) || 0,
+    folder: m.folder || '', fileName: m.fileName || '', mime: m.mime || ''
   };
 }
 
@@ -385,8 +388,9 @@ async function importAudioFiles(files, folderLabel) {
       const meta = {
         id: uid(), key, fileName: f.name, name: tags.title || base,
         title: tags.title || base, artist: tags.artist || '', album: tags.album || '',
-        size: f.size, lastModified: f.lastModified || 0, mime: f.type || '',
-        dur: dur || 0, art, folder: folderLabel || dirname(f.webkitRelativePath || '')
+        size: f.size, lastModified: f.lastModified || 0, addedAt: Date.now(),
+        mime: f.type || '', dur: dur || 0, art,
+        folder: folderLabel || dirname(f.webkitRelativePath || '')
       };
       await idbPutFile(meta, f);
       const it = localItemFromMeta(meta);
@@ -427,7 +431,8 @@ function deviceItemFrom(t) {
     name: t.title || 'بدون نام', artist: t.artist || '', album: t.album || '',
     albumId: Number(t.albumId) || 0, path, folder: t.folder || dirname(path) || 'حافظه گوشی',
     art: Number(t.albumId) ? MEDIA_BASE + '/art/' + t.albumId : null,
-    rawDur: Number(t.duration) || 0, dur: Number(t.duration) || 0
+    rawDur: Number(t.duration) || 0, dur: Number(t.duration) || 0,
+    addedAt: Number(t.addedAt) || 0
   };
 }
 
@@ -451,6 +456,7 @@ function addDeviceItems(arr) {
       it.art = Number(t.albumId) ? MEDIA_BASE + '/art/' + t.albumId : null;
       it.rawDur = Number(t.duration) || it.rawDur || 0;
       it.dur = it.rawDur;
+      it.addedAt = Number(t.addedAt) || it.addedAt || 0;
     }
     next.push(it);
   }
@@ -460,7 +466,7 @@ function addDeviceItems(arr) {
     localStorage.setItem(DEVICE_KEY, JSON.stringify((Array.isArray(arr) ? arr : []).slice(0, 8000).map(t => ({
       id: t.id, title: t.title || '', artist: t.artist || '', album: t.album || '',
       albumId: Number(t.albumId) || 0, duration: Number(t.duration) || 0,
-      path: t.path || '', folder: t.folder || ''
+      path: t.path || '', folder: t.folder || '', addedAt: Number(t.addedAt) || 0
     }))));
   } catch (e) {}
   saveStore();
@@ -532,13 +538,24 @@ function libraryItems() {
 }
 function sortItems(list) {
   const sort = STORE.ui.sort || 'title';
+  const dir = STORE.ui.sortDir === -1 ? -1 : 1;
   const arr = list.slice();
-  if (sort === 'title') arr.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fa'));
-  else if (sort === 'artist') arr.sort((a, b) => (a.artist || '').localeCompare(b.artist || '', 'fa') || (a.name || '').localeCompare(b.name || '', 'fa'));
-  else if (sort === 'album') arr.sort((a, b) => (a.album || '').localeCompare(b.album || '', 'fa') || (a.name || '').localeCompare(b.name || '', 'fa'));
-  else if (sort === 'duration') arr.sort((a, b) => itemContentDur(b) - itemContentDur(a));
-  else if (sort === 'recent') arr.sort((a, b) => ((STORE.stats[b.key] || {}).last || 0) - ((STORE.stats[a.key] || {}).last || 0));
-  else if (sort === 'plays') arr.sort((a, b) => ((STORE.stats[b.key] || {}).plays || 0) - ((STORE.stats[a.key] || {}).plays || 0));
+  const text = (a, b) => String(a || '').localeCompare(String(b || ''), 'fa', { numeric: true, sensitivity: 'base' });
+  const stat = (it, field) => Number((STORE.stats[it.key] || {})[field]) || 0;
+  const cmp = (a, b) => {
+    let d = 0;
+    if (sort === 'title') d = text(a.name, b.name);
+    else if (sort === 'artist') d = text(a.artist, b.artist) || text(a.name, b.name);
+    else if (sort === 'album') d = text(a.album, b.album) || text(a.name, b.name);
+    else if (sort === 'folder') d = text(a.folder, b.folder) || text(a.name, b.name);
+    else if (sort === 'duration') d = itemContentDur(a) - itemContentDur(b);
+    else if (sort === 'recent') d = stat(a, 'last') - stat(b, 'last');
+    else if (sort === 'plays') d = stat(a, 'plays') - stat(b, 'plays');
+    else if (sort === 'added') d = (Number(a.addedAt) || 0) - (Number(b.addedAt) || 0);
+    if (!d) d = text(a.name, b.name);
+    return d * dir;
+  };
+  arr.sort(cmp);
   return arr;
 }
 function missingPlaylistKeys(pl) { return (pl.keys || []).filter(k => !MAP.has(k)); }

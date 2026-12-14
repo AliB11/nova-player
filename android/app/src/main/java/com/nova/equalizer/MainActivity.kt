@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
         private const val WEB_HOST = "appassets.androidplatform.net"
         private const val WEB_ORIGIN = "https://$WEB_HOST"
         private const val ALBUM_ART_URI = "content://media/external/audio/albumart"
-        private const val ASSET_VERSION = "221" // با versionName هم‌گام نگه داشته شود
+        private const val ASSET_VERSION = "230" // با versionName هم‌گام نگه داشته شود
         private const val TAG = "NovaPlayer"
         private const val MAX_TRACKS = 20000
         private const val CHUNK_SIZE = 180
@@ -545,7 +545,8 @@ class MainActivity : ComponentActivity() {
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.ALBUM_ID,
-            MediaStore.Audio.Media.DURATION
+            MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.DATE_ADDED
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             base.add(MediaStore.Audio.Media.RELATIVE_PATH)
@@ -585,6 +586,7 @@ class MainActivity : ComponentActivity() {
             val albumIdx = c.getColumnIndex(MediaStore.Audio.Media.ALBUM)
             val albumIdIdx = c.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
             val durIdx = c.getColumnIndex(MediaStore.Audio.Media.DURATION)
+            val addedIdx = c.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
             val relIdx = c.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
             val dataIdx = c.getColumnIndex(MediaStore.Audio.Media.DATA)
             while (c.moveToNext() && out.length() < MAX_TRACKS) {
@@ -617,6 +619,7 @@ class MainActivity : ComponentActivity() {
                         put("album", if (albumIdx >= 0) cleanTag(c.getString(albumIdx)) else "")
                         put("albumId", if (albumIdIdx >= 0 && !c.isNull(albumIdIdx)) c.getLong(albumIdIdx) else 0L)
                         put("duration", if (durationMs > 0) durationMs / 1000.0 else 0.0)
+                        put("addedAt", if (addedIdx >= 0 && !c.isNull(addedIdx)) c.getLong(addedIdx) * 1000L else 0L)
                         put("path", path)
                         put("folder", folder)
                         put(

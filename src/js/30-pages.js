@@ -83,6 +83,29 @@ function pageHome() {
 }
 
 /* --------------------------------------------------------------- library --- */
+function sortGroupEntries(entries, labelOf, itemsOf) {
+  const sort = STORE.ui.sort || 'title';
+  const dir = STORE.ui.sortDir === -1 ? -1 : 1;
+  const text = (a, b) => String(a || '').localeCompare(String(b || ''), 'fa', { numeric: true, sensitivity: 'base' });
+  const metric = items => {
+    if (sort === 'added') return Math.max(0, ...items.map(it => Number(it.addedAt) || 0));
+    if (sort === 'recent') return Math.max(0, ...items.map(it => Number((STORE.stats[it.key] || {}).last) || 0));
+    if (sort === 'plays') return items.reduce((sum, it) => sum + (Number((STORE.stats[it.key] || {}).plays) || 0), 0);
+    if (sort === 'duration') return items.reduce((sum, it) => sum + itemContentDur(it), 0);
+    return 0;
+  };
+  return entries.slice().sort((ga, gb) => {
+    const a = itemsOf(ga), b = itemsOf(gb);
+    let d = 0;
+    if (['added', 'recent', 'plays', 'duration'].includes(sort)) d = metric(a) - metric(b);
+    else if (sort === 'artist') d = text(a[0]?.artist, b[0]?.artist);
+    else if (sort === 'folder') d = text(a[0]?.folder, b[0]?.folder);
+    else d = text(labelOf(ga), labelOf(gb));
+    if (!d) d = text(labelOf(ga), labelOf(gb));
+    return d * dir;
+  });
+}
+
 function pageLibrary(tab) {
   const allowed = ['songs', 'albums', 'artists', 'folders'];
   if (!allowed.includes(tab)) tab = 'songs';
@@ -98,9 +121,9 @@ function pageLibrary(tab) {
       return `<a class="tab ${tab === k ? 'is-active' : ''}" href="#/library/${k}">${n}<span class="tab__count">${fa(c)}</span></a>`;
     }).join('')}</div>`;
   html += `<div class="toolbar"><label class="search-field" style="flex:1 1 240px;max-width:420px">${icon('search')}<input id="libSearch" type="search" placeholder="جستجو در کتابخانه…" aria-label="جستجو در کتابخانه"></label><div class="toolbar__spacer"></div>
-    <select class="select" id="sortSel" aria-label="مرتب‌سازی" style="max-width:190px">
-      ${[['title', 'نام'], ['artist', 'خواننده'], ['album', 'آلبوم'], ['duration', 'مدت'], ['recent', 'اخیر'], ['plays', 'پرتکرار'], ['added', 'افزودن']].map(([v, n]) => `<option value="${v}" ${STORE.ui.sort === v ? 'selected' : ''}>${n}</option>`).join('')}
-    </select></div>`;
+    <select class="select" id="sortSel" aria-label="مرتب‌سازی" style="max-width:210px">
+      ${[['title', 'نام'], ['artist', 'خواننده'], ['album', 'آلبوم'], ['folder', 'پوشه'], ['added', 'زمان افزودن'], ['recent', 'آخرین پخش'], ['plays', 'تعداد پخش'], ['duration', 'مدت']].map(([v, n]) => `<option value="${v}" ${STORE.ui.sort === v ? 'selected' : ''}>${n}</option>`).join('')}
+    </select><button class="icon-btn" type="button" data-action="sort-dir" aria-label="${STORE.ui.sortDir === -1 ? 'نزولی' : 'صعودی'}" title="${STORE.ui.sortDir === -1 ? 'نزولی' : 'صعودی'}"><span style="display:inline-flex;transform:rotate(${STORE.ui.sortDir === -1 ? '90' : '-90'}deg)">${icon('chevron')}</span></button></div>`;
   html += selectionBar();
   if (!all.length) {
     html += `<div class="surface">${emptyHTML('کتابخانه خالی است', 'فایل‌ها را اضافه کن یا کتابخانه گوشی را اسکن کن.', `${addFilesBtn(true)}${scanBtn()}`)}</div>`;
@@ -113,22 +136,29 @@ function pageLibrary(tab) {
     html += songsList(all);
   } else if (tab === 'albums') {
     const groups = groupBy(all, albumKeyOf);
-    html += `<div class="card-grid">${[...groups.values()].sort((a, b) => (a[0].album || '').localeCompare(b[0].album || '', 'fa')).map(g => albumCard(g[0], { count: g.length })).join('')}</div>`;
+    const entries = sortGroupEntries([...groups.values()], g => g[0].album || 'بدون آلبوم', g => g);
+    html += `<div class="card-grid">${entries.map(g => albumCard(g[0], { count: g.length })).join('')}</div>`;
   } else if (tab === 'artists') {
     const groups = groupBy(all, i => i.artist || 'بدون خواننده');
-    html += `<div class="card-grid">${[...groups.values()].sort((a, b) => (a[0].artist || '').localeCompare(b[0].artist || '', 'fa')).map(g => {
+    const entries = sortGroupEntries([...groups.values()], g => g[0].artist || 'بدون خواننده', g => g);
+    html += `<div class="card-grid">${entries.map(g => {
       const name = g[0].artist || 'بدون خواننده';
       return `<a class="album-card" href="#/artist/${encodeURIComponent(name)}"><span class="album-card__art artist-art">${artHTML(g[0], 'cover')}</span><span class="album-card__title">${esc(name)}</span><span class="album-card__meta">${fa(g.length)} آهنگ</span></a>`;
     }).join('')}</div>`;
   } else {
     const groups = groupBy(all, i => i.folder || 'فایل‌های من');
-    html += `<div class="list">${[...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fa')).map(([folder, items]) => `<a class="row" href="#/folder/${encodeURIComponent(folder)}" data-link><span class="row__art">${icon('folder')}</span><span class="row__body"><span class="row__title">${esc(folder)}</span><span class="row__meta">${fa(items.length)} آهنگ</span></span><span class="row__duration">›</span></a>`).join('')}</div>`;
+    const entries = sortGroupEntries([...groups.entries()].map(([name, items]) => ({ name, items })), g => g.name, g => g.items);
+    html += `<div class="list">${entries.map(g => `<a class="row" href="#/folder/${encodeURIComponent(g.name)}" data-link><span class="row__art">${icon('folder')}</span><span class="row__body"><span class="row__title">${esc(g.name)}</span><span class="row__meta">${fa(g.items.length)} آهنگ</span></span><span class="row__duration">›</span></a>`).join('')}</div>`;
   }
   UI.after = () => {
     const s = $('libSearch');
     if (s) s.addEventListener('keydown', e => { if (e.key === 'Enter' && s.value.trim()) navigate('search?q=' + encodeURIComponent(s.value.trim())); });
     const sort = $('sortSel');
-    if (sort) sort.addEventListener('change', () => { STORE.ui.sort = sort.value; saveStore(); render(); });
+    if (sort) sort.addEventListener('change', () => {
+      STORE.ui.sort = sort.value;
+      STORE.ui.sortDir = ['added', 'recent', 'plays', 'duration'].includes(sort.value) ? -1 : 1;
+      saveStore(); render();
+    });
   };
   return html;
 }
