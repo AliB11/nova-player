@@ -435,11 +435,19 @@ function setupNativeBridge() {
     else AE.fadeReset();
   };
   window.__audioFocusGain = () => {
+    const wasDucked = PLAYER._ducked;
+    const wasTransient = PLAYER._resumeAfterFocus;
     AE.fadeReset();
     PLAYER._ducked = false;
-    if (PLAYER._resumeAfterFocus) {
+    if (wasTransient) {
       PLAYER._resumeAfterFocus = false;
       if (!PLAYER.playing && PLAYER.item()) PLAYER.playCurrent();
+      return;
+    }
+    // اگر WebView در حین duck صدای مدیا را خودش pause کرده بود، دوباره ادامه بده
+    if (wasDucked && PLAYER.playing) {
+      const a = $('audioEl');
+      if (a && a.paused && a.src) { try { a.play().catch(() => {}); } catch (e) {} }
     }
   };
   window.__onBack = fromNative => {

@@ -10,7 +10,7 @@
 وب تک‌فایلی + اندروید + ویندوز، بدون حساب کاربری و بدون وابستگی به سرویس خارجی.
 
 [![Android APK](https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white)](https://nova-player-psi.vercel.app/)
-[![Windows Setup](https://img.shields.io/badge/Windows-Setup-0078D4?logo=windows&logoColor=white)](installers/NovaPlayer-Setup-2.3.1.exe)
+[![Windows Setup](https://img.shields.io/badge/Windows-Setup-0078D4?logo=windows&logoColor=white)](installers/NovaPlayer-Setup-2.3.0.exe)
 [![Web App](https://img.shields.io/badge/Web-اجرای%20آنلاین-e8a33d)](https://nova-player-psi.vercel.app/app/)
 
 **⬇️ [صفحه دانلود اندروید](https://nova-player-psi.vercel.app/)** · اسکن QR ↓
@@ -40,6 +40,7 @@
   - `AUDIOFOCUS_LOSS` دائمی و جدا شدن هدفون همچنان توقف کامل می‌کند.
 - **جلوگیری از پرش/استاپ ناخواسته**: `ended` زودهنگام هنگام قطع فوکوس نادیده گرفته می‌شود و دیگر وسط آهنگ به قطعه بعد نمی‌پرد.
 - نسخه ۲.۳.۱ با `versionCode 14` و کش PWA `nova-v9`.
+- نصاب ویندوز مخزن روی **۲.۳.۰** می‌ماند؛ تغییرات ۲.۳.۱ مخصوص فوکوس صوتی اندروید است و رفتار دسکتاپ تغییری نکرده.
 
 ## در ۲.۳ چه اضافه شد
 
