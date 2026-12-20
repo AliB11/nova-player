@@ -413,12 +413,43 @@ function setupNativeBridge() {
     else if (act === 'seek') PLAYER.seekContent(Number(value) || 0);
     else if (act === 'stop') PLAYER.pause();
   };
-  window.__audioFocusLost = duck => {
-    if (!PLAYER.playing) return;
-    if (duck) AE.fadeTo(0.25, 0.3);
-    else PLAYER.pause();
+  window.__audioFocusLost = mode => {
+    // سازگاری با فراخوانی قدیمی: true=duck، false/undefined=loss
+    const kind = mode === true || mode === 'duck' ? 'duck' : (mode === 'transient' ? 'transient' : 'loss');
+    if (kind === 'duck') {
+      if (!PLAYER.playing) return;
+      PLAYER._ducked = true;
+      AE.fadeTo(0.25, 0.3);
+      return;
+    }
+    if (kind === 'transient') {
+      if (!PLAYER.playing) return;
+      PLAYER._resumeAfterFocus = true;
+      PLAYER.pause({ keepFocus: true });
+      return;
+    }
+    // از دست رفتن دائمی فوکوس (یا جدا شدن هدفون): توقف کامل
+    PLAYER._resumeAfterFocus = false;
+    PLAYER._ducked = false;
+    if (PLAYER.playing) PLAYER.pause();
+    else AE.fadeReset();
   };
-  window.__audioFocusGain = () => { AE.fadeReset(); };
+  window.__audioFocusGain = () => {
+    const wasDucked = PLAYER._ducked;
+    const wasTransient = PLAYER._resumeAfterFocus;
+    AE.fadeReset();
+    PLAYER._ducked = false;
+    if (wasTransient) {
+      PLAYER._resumeAfterFocus = false;
+      if (!PLAYER.playing && PLAYER.item()) PLAYER.playCurrent();
+      return;
+    }
+    // اگر WebView در حین duck صدای مدیا را خودش pause کرده بود، دوباره ادامه بده
+    if (wasDucked && PLAYER.playing) {
+      const a = $('audioEl');
+      if (a && a.paused && a.src) { try { a.play().catch(() => {}); } catch (e) {} }
+    }
+  };
   window.__onBack = fromNative => {
     if ($('modal').open) { closeDialog(); return true; }
     if (UI.selectMode) { UI.selectMode = false; UI.selection.clear(); render(); return true; }

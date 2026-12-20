@@ -1,7 +1,7 @@
 # گزارش آخرین ساخت CI
 
-- زمان: 2026-12-14T19:51:16Z
-- کامیت: `76bea945f156a2698dd3f670b62edd30e6a5c0f8`
+- زمان: 2026-12-20T20:58:07Z
+- کامیت: `d78937fa4cd4fa5c5c532fdf2e7204870fe2d692`
 - نتیجه: `success`
 
 ## خطاهای مهم
@@ -37,6 +37,6 @@ w: file:///home/runner/work/nova-player/nova-player/android/app/src/main/java/co
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 45s
+BUILD SUCCESSFUL in 50s
 46 actionable tasks: 46 executed
 ```

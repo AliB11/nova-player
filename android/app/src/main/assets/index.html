@@ -1326,7 +1326,7 @@ dialog.sheet {
    Built into index.html by build-app.mjs. Edit src/js, not the generated file.
    ============================================================================ */
 
-const APP_VER = '2.3.0';
+const APP_VER = '2.3.1';
 const STORE_KEY = 'nova-v3';
 const LEGACY_KEY = 'nova-v2';
 const DEVICE_KEY = 'nova-deviceLib-v1';
@@ -2084,6 +2084,7 @@ function setupMediaEvents() {
 
 const PLAYER = {
   queue: [], qIndex: -1, context: '', playing: false, pendingPos: null, _ending: 0, _lastKey: '', _lastAt: 0, _xfArmed: false, _ignoreEndUntil: 0,
+  _resumeAfterFocus: false, _ducked: false,
   item() { return MAP.get(this.queue[this.qIndex]) || null; },
   dur() { const it = this.item(); return it ? itemContentDur(it) / effectiveRate() : 0; },
   pos() {
@@ -2121,6 +2122,7 @@ const PLAYER = {
     const it = this.item();
     if (!it) return;
     if (!keepRetry) { mediaRetries = 0; lastGoodPos = 0; retryResumePos = 0; }
+    this._resumeAfterFocus = false;
     const switchingTrack = !keepRetry && mediaKey !== it.key;
     const token = ++playToken;
     AE.init(); AE.resume();
@@ -2131,6 +2133,7 @@ const PLAYER = {
     this._ignoreEndUntil = switchingTrack ? Date.now() + 800 : 0;
     this._xfArmed = false;
     AE.fadeReset();
+    if (this._ducked) AE.fadeTo(0.25, 0.05);
     this.countPlay(it);
     updatePlayerUI();
     this.syncService();
@@ -2162,15 +2165,17 @@ const PLAYER = {
     if (this.playing) { this.pause(); return; }
     this.playCurrent();
   },
-  pause() {
+  pause(opts) {
+    const keepFocus = !!(opts && opts.keepFocus);
     ++playToken;
     this._xfArmed = false;
+    this._ducked = false;
     this.playing = false;
     try { audio.pause(); } catch (e) {}
     AE.fadeReset();
     updatePlayerUI();
     this.syncService();
-    bridgeCall('abandonAudioFocus');
+    if (!keepFocus) bridgeCall('abandonAudioFocus');
     updateWakeLock();
     updateMediaSession();
     saveSession();
@@ -2216,6 +2221,9 @@ const PLAYER = {
   },
   onEnd() {
     if (!audio.ended) return;
+    // اگر قطع‌شدن صدا به‌خاطر فوکوس صوتی ناوبری بوده، ended زودهنگام نباید به قطعهٔ بعد بپرد
+    const durNow = audio.duration;
+    if ((this._resumeAfterFocus || this._ducked) && isFinite(durNow) && durNow > 1 && audio.currentTime < durNow - 1.2) return;
     const now = Date.now();
     if (now < this._ignoreEndUntil) return;
     const it = this.item();
@@ -4954,12 +4962,43 @@ function setupNativeBridge() {
     else if (act === 'seek') PLAYER.seekContent(Number(value) || 0);
     else if (act === 'stop') PLAYER.pause();
   };
-  window.__audioFocusLost = duck => {
-    if (!PLAYER.playing) return;
-    if (duck) AE.fadeTo(0.25, 0.3);
-    else PLAYER.pause();
+  window.__audioFocusLost = mode => {
+    // سازگاری با فراخوانی قدیمی: true=duck، false/undefined=loss
+    const kind = mode === true || mode === 'duck' ? 'duck' : (mode === 'transient' ? 'transient' : 'loss');
+    if (kind === 'duck') {
+      if (!PLAYER.playing) return;
+      PLAYER._ducked = true;
+      AE.fadeTo(0.25, 0.3);
+      return;
+    }
+    if (kind === 'transient') {
+      if (!PLAYER.playing) return;
+      PLAYER._resumeAfterFocus = true;
+      PLAYER.pause({ keepFocus: true });
+      return;
+    }
+    // از دست رفتن دائمی فوکوس (یا جدا شدن هدفون): توقف کامل
+    PLAYER._resumeAfterFocus = false;
+    PLAYER._ducked = false;
+    if (PLAYER.playing) PLAYER.pause();
+    else AE.fadeReset();
   };
-  window.__audioFocusGain = () => { AE.fadeReset(); };
+  window.__audioFocusGain = () => {
+    const wasDucked = PLAYER._ducked;
+    const wasTransient = PLAYER._resumeAfterFocus;
+    AE.fadeReset();
+    PLAYER._ducked = false;
+    if (wasTransient) {
+      PLAYER._resumeAfterFocus = false;
+      if (!PLAYER.playing && PLAYER.item()) PLAYER.playCurrent();
+      return;
+    }
+    // اگر WebView در حین duck صدای مدیا را خودش pause کرده بود، دوباره ادامه بده
+    if (wasDucked && PLAYER.playing) {
+      const a = $('audioEl');
+      if (a && a.paused && a.src) { try { a.play().catch(() => {}); } catch (e) {} }
+    }
+  };
   window.__onBack = fromNative => {
     if ($('modal').open) { closeDialog(); return true; }
     if (UI.selectMode) { UI.selectMode = false; UI.selection.clear(); render(); return true; }
