@@ -194,6 +194,7 @@ function setupMediaEvents() {
 
 const PLAYER = {
   queue: [], qIndex: -1, context: '', playing: false, pendingPos: null, _ending: 0, _lastKey: '', _lastAt: 0, _xfArmed: false, _ignoreEndUntil: 0,
+  _resumeAfterFocus: false, _ducked: false,
   item() { return MAP.get(this.queue[this.qIndex]) || null; },
   dur() { const it = this.item(); return it ? itemContentDur(it) / effectiveRate() : 0; },
   pos() {
@@ -231,6 +232,7 @@ const PLAYER = {
     const it = this.item();
     if (!it) return;
     if (!keepRetry) { mediaRetries = 0; lastGoodPos = 0; retryResumePos = 0; }
+    this._resumeAfterFocus = false;
     const switchingTrack = !keepRetry && mediaKey !== it.key;
     const token = ++playToken;
     AE.init(); AE.resume();
@@ -241,6 +243,7 @@ const PLAYER = {
     this._ignoreEndUntil = switchingTrack ? Date.now() + 800 : 0;
     this._xfArmed = false;
     AE.fadeReset();
+    if (this._ducked) AE.fadeTo(0.25, 0.05);
     this.countPlay(it);
     updatePlayerUI();
     this.syncService();
@@ -272,15 +275,17 @@ const PLAYER = {
     if (this.playing) { this.pause(); return; }
     this.playCurrent();
   },
-  pause() {
+  pause(opts) {
+    const keepFocus = !!(opts && opts.keepFocus);
     ++playToken;
     this._xfArmed = false;
+    this._ducked = false;
     this.playing = false;
     try { audio.pause(); } catch (e) {}
     AE.fadeReset();
     updatePlayerUI();
     this.syncService();
-    bridgeCall('abandonAudioFocus');
+    if (!keepFocus) bridgeCall('abandonAudioFocus');
     updateWakeLock();
     updateMediaSession();
     saveSession();
@@ -326,6 +331,9 @@ const PLAYER = {
   },
   onEnd() {
     if (!audio.ended) return;
+    // اگر قطع‌شدن صدا به‌خاطر فوکوس صوتی ناوبری بوده، ended زودهنگام نباید به قطعهٔ بعد بپرد
+    const durNow = audio.duration;
+    if ((this._resumeAfterFocus || this._ducked) && isFinite(durNow) && durNow > 1 && audio.currentTime < durNow - 1.2) return;
     const now = Date.now();
     if (now < this._ignoreEndUntil) return;
     const it = this.item();

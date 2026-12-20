@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
         private const val WEB_HOST = "appassets.androidplatform.net"
         private const val WEB_ORIGIN = "https://$WEB_HOST"
         private const val ALBUM_ART_URI = "content://media/external/audio/albumart"
-        private const val ASSET_VERSION = "230" // با versionName هم‌گام نگه داشته شود
+        private const val ASSET_VERSION = "231" // با versionName هم‌گام نگه داشته شود
         private const val TAG = "NovaPlayer"
         private const val MAX_TRACKS = 20000
         private const val CHUNK_SIZE = 180
@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var permissionLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var notifPermissionLauncher: ActivityResultLauncher<String>
     private var audioFocusRequest: AudioFocusRequest? = null
+    private var legacyFocusHeld = false
     private var audioDeviceCallback: AudioDeviceCallback? = null
     private var pendingIntent: Intent? = null
     private var pageReady = false
@@ -340,6 +341,7 @@ class MainActivity : ComponentActivity() {
         } else {
             @Suppress("DEPRECATION")
             am.abandonAudioFocus(null)
+            legacyFocusHeld = false
         }
     }
 
@@ -685,45 +687,46 @@ class MainActivity : ComponentActivity() {
 
     /* ---------- فوکوس صوتی ---------- */
     /** فقط هنگام شروع پخش از JS فراخوانی می‌شود تا فوکوس سایر اپ‌ها در ورود به برنامه دزدیده نشود */
+    private fun handleFocusChange(change: Int) {
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) audioFocusRequest = null else legacyFocusHeld = false
+                jsCall("window.__audioFocusLost && window.__audioFocusLost('loss')")
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ->
+                jsCall("window.__audioFocusLost && window.__audioFocusLost('transient')")
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK ->
+                jsCall("window.__audioFocusLost && window.__audioFocusLost('duck')")
+            AudioManager.AUDIOFOCUS_GAIN ->
+                jsCall("window.__audioFocusGain && window.__audioFocusGain()")
+        }
+    }
+
     private fun requestAudioFocus() {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // اگر از قبل درخواست فعال داریم، دوباره نساز؛ وگرنه listener و وضعیت duck از دست می‌رود
+            if (audioFocusRequest != null) return
             val attrs = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build()
-            audioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(attrs)
-                .setOnAudioFocusChangeListener { change ->
-                    when (change) {
-                        AudioManager.AUDIOFOCUS_LOSS,
-                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ->
-                            jsCall("window.__audioFocusLost && window.__audioFocusLost(false)")
-                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK ->
-                            jsCall("window.__audioFocusLost && window.__audioFocusLost(true)")
-                        AudioManager.AUDIOFOCUS_GAIN ->
-                            jsCall("window.__audioFocusGain && window.__audioFocusGain()")
-                    }
-                }
+                .setWillPauseWhenDucked(false)
+                .setOnAudioFocusChangeListener { change -> handleFocusChange(change) }
                 .build()
-            am.requestAudioFocus(audioFocusRequest!!)
+            val result = am.requestAudioFocus(req)
+            audioFocusRequest = if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) req else null
         } else {
+            if (legacyFocusHeld) return
             @Suppress("DEPRECATION")
-            am.requestAudioFocus(
-                { change ->
-                    when (change) {
-                        AudioManager.AUDIOFOCUS_LOSS,
-                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ->
-                            jsCall("window.__audioFocusLost && window.__audioFocusLost(false)")
-                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK ->
-                            jsCall("window.__audioFocusLost && window.__audioFocusLost(true)")
-                        AudioManager.AUDIOFOCUS_GAIN ->
-                            jsCall("window.__audioFocusGain && window.__audioFocusGain()")
-                    }
-                },
+            val result = am.requestAudioFocus(
+                { change -> handleFocusChange(change) },
                 AudioManager.STREAM_MUSIC,
                 AudioManager.AUDIOFOCUS_GAIN
             )
+            legacyFocusHeld = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         }
     }
 
@@ -743,7 +746,7 @@ class MainActivity : ComponentActivity() {
                         it.type == AudioDeviceInfo.TYPE_HEARING_AID ||
                         it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
                 }
-                if (noisy) jsCall("window.__audioFocusLost && window.__audioFocusLost(false)")
+                if (noisy) jsCall("window.__audioFocusLost && window.__audioFocusLost('loss')")
             }
         }
         am.registerAudioDeviceCallback(audioDeviceCallback!!, null)
