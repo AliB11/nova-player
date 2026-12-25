@@ -4,7 +4,7 @@
    Built into index.html by build-app.mjs. Edit src/js, not the generated file.
    ============================================================================ */
 
-const APP_VER = '2.3.1';
+const APP_VER = '2.4.0';
 const STORE_KEY = 'nova-v3';
 const LEGACY_KEY = 'nova-v2';
 const DEVICE_KEY = 'nova-deviceLib-v1';
@@ -140,7 +140,7 @@ function sanitizeStore(s) {
   out.imported = Array.isArray(src.imported) ? src.imported.filter(x => x && typeof x === 'object') : [];
   const ui = (src.ui && typeof src.ui === 'object') ? src.ui : {};
   out.ui = {
-    libraryTab: ['songs', 'albums', 'artists', 'folders'].includes(ui.libraryTab) ? ui.libraryTab : 'songs',
+    libraryTab: ['songs', 'favorites', 'albums', 'artists', 'folders'].includes(ui.libraryTab) ? ui.libraryTab : 'songs',
     sort: ['title', 'artist', 'album', 'folder', 'duration', 'recent', 'plays', 'added'].includes(ui.sort) ? ui.sort : 'title',
     sortDir: (ui.sortDir === -1 || ui.sortDir === 1)
       ? ui.sortDir

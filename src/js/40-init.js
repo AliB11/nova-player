@@ -156,6 +156,8 @@ async function doAction(action, el) {
     case 'shuffle-context': playContext(true); break;
     case 'select-mode': UI.selectMode = !UI.selectMode; if (!UI.selectMode) UI.selection.clear(); render(); break;
     case 'sort-dir': STORE.ui.sortDir = STORE.ui.sortDir === -1 ? 1 : -1; saveStore(); render(); toast(STORE.ui.sortDir === -1 ? 'مرتب‌سازی نزولی' : 'مرتب‌سازی صعودی'); break;
+    case 'show-added': STORE.ui.sort = 'added'; STORE.ui.sortDir = -1; saveStore(); navigate('library/songs'); break;
+    case 'show-recent': STORE.ui.sort = 'recent'; STORE.ui.sortDir = -1; saveStore(); navigate('library/songs'); break;
     case 'new-playlist': createPlaylist(); break;
     case 'back': goBack(); break;
     case 'viz-full': {

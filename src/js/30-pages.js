@@ -57,6 +57,7 @@ function pageHome() {
   const recentItems = (recent.some(i => (STORE.stats[i.key] || {}).last) ? recent : allSorted)
     .filter(i => !current || i.key !== current.key).slice(0, 6);
   const favs = all.filter(i => STORE.favorites.includes(i.key)).slice(0, 6);
+  const added = all.filter(i => Number(i.addedAt) > 0).sort((a, b) => (Number(b.addedAt) || 0) - (Number(a.addedAt) || 0)).slice(0, 5);
   const subtitle = all.length ? `${fa(all.length)} آهنگ · ${fa(local.length)} فایل محلی${device.length ? ' · ' + fa(device.length) + ' آهنگ گوشی' : ''}` : 'هنوز آهنگی اضافه نشده';
   const actions = `${addFilesBtn(false)}${scanBtn()}<button class="btn btn--primary" type="button" data-action="play-context" ${all.length ? '' : 'disabled'}>${icon('play', 'icon--solid')}پخش کتابخانه</button>`;
   let html = pageHead('خانه', subtitle, actions);
@@ -68,10 +69,13 @@ function pageHome() {
     html += `<section class="section"><div class="section-head"><h2>ادامه</h2><button class="section-head__action" type="button" data-action="now">صفحه پخش ›</button></div>${songsList([current])}</section>`;
   }
   if (recentItems.length) {
-    html += `<section class="section"><div class="section-head"><h2>اخیراً پخش‌شده</h2><a class="section-head__action" href="#/library/songs">همه آهنگ‌ها ›</a></div>${songsList(recentItems)}</section>`;
+    html += `<section class="section"><div class="section-head"><h2>اخیراً پخش‌شده</h2><button class="section-head__action" type="button" data-action="show-recent">همه ›</button></div>${songsList(recentItems)}</section>`;
+  }
+  if (added.length) {
+    html += `<section class="section"><div class="section-head"><h2>تازه افزوده‌شده</h2><button class="section-head__action" type="button" data-action="show-added">همه تازه‌ها ›</button></div>${songsList(added)}</section>`;
   }
   if (favs.length) {
-    html += `<section class="section"><div class="section-head"><h2>علاقه‌مندی‌ها</h2><a class="section-head__action" href="#/library/songs">همه ›</a></div>${songsList(favs)}</section>`;
+    html += `<section class="section"><div class="section-head"><h2>علاقه‌مندی‌ها</h2><a class="section-head__action" href="#/library/favorites">همه ›</a></div>${songsList(favs)}</section>`;
   }
   if (STORE.playlists.length) {
     html += `<section class="section"><div class="section-head"><h2>پلی‌لیست‌ها</h2><a class="section-head__action" href="#/playlists">مدیریت ›</a></div><div class="card-grid">${STORE.playlists.slice(0, 6).map(playlistCard).join('')}</div></section>`;
@@ -107,17 +111,19 @@ function sortGroupEntries(entries, labelOf, itemsOf) {
 }
 
 function pageLibrary(tab) {
-  const allowed = ['songs', 'albums', 'artists', 'folders'];
+  const allowed = ['songs', 'favorites', 'albums', 'artists', 'folders'];
   if (!allowed.includes(tab)) tab = 'songs';
   STORE.ui.libraryTab = tab; saveStore();
-  const all = sortItems(libraryItems());
+  const base = libraryItems();
+  const all = sortItems(tab === 'favorites' ? base.filter(i => STORE.favorites.includes(i.key)) : base);
   const counts = libraryStats();
-  extendContext(all.map(i => i.key), 'کتابخانه');
-  const actions = `${addFilesBtn(false)}${scanBtn()}<button class="btn btn--secondary" type="button" data-action="select-mode">${icon('check')}${UI.selectMode ? 'پایان انتخاب' : 'انتخاب'}</button>`;
-  let html = pageHead('کتابخانه', `${fa(all.length)} آهنگ · ${fa(counts.playlists.length)} پلی‌لیست`, actions);
+  const favCount = base.filter(i => STORE.favorites.includes(i.key)).length;
+  extendContext(all.map(i => i.key), tab === 'favorites' ? 'علاقه‌مندی‌ها' : 'کتابخانه');
+  const actions = `<button class="btn btn--primary" type="button" data-action="play-context" ${all.length ? '' : 'disabled'}>${icon('play', 'icon--solid')}پخش</button><button class="btn btn--secondary" type="button" data-action="shuffle-context" ${all.length ? '' : 'disabled'}>${icon('shuffle')}تصادفی</button>${addFilesBtn(false)}${scanBtn()}<button class="btn btn--secondary" type="button" data-action="select-mode">${icon('check')}${UI.selectMode ? 'پایان انتخاب' : 'انتخاب'}</button>`;
+  let html = pageHead('کتابخانه', tab === 'favorites' ? `${fa(all.length)} آهنگ مورد علاقه` : `${fa(all.length)} آهنگ · ${fa(counts.playlists.length)} پلی‌لیست`, actions);
   html += `<div class="tabs" role="tablist" aria-label="نمای کتابخانه">
-    ${[['songs', 'آهنگ‌ها'], ['albums', 'آلبوم‌ها'], ['artists', 'خواننده‌ها'], ['folders', 'پوشه‌ها']].map(([k, n]) => {
-      const c = k === 'songs' ? all.length : k === 'albums' ? new Set(all.map(i => albumKeyOf(i))).size : k === 'artists' ? new Set(all.map(i => i.artist || 'بدون خواننده')).size : new Set(all.map(i => i.folder || 'فایل‌های من')).size;
+    ${[['songs', 'آهنگ‌ها'], ['favorites', 'علاقه‌مندی‌ها'], ['albums', 'آلبوم‌ها'], ['artists', 'خواننده‌ها'], ['folders', 'پوشه‌ها']].map(([k, n]) => {
+      const c = k === 'songs' ? base.length : k === 'favorites' ? favCount : k === 'albums' ? new Set(base.map(i => albumKeyOf(i))).size : k === 'artists' ? new Set(base.map(i => i.artist || 'بدون خواننده')).size : new Set(base.map(i => i.folder || 'فایل‌های من')).size;
       return `<a class="tab ${tab === k ? 'is-active' : ''}" href="#/library/${k}">${n}<span class="tab__count">${fa(c)}</span></a>`;
     }).join('')}</div>`;
   html += `<div class="toolbar"><label class="search-field" style="flex:1 1 240px;max-width:420px">${icon('search')}<input id="libSearch" type="search" placeholder="جستجو در کتابخانه…" aria-label="جستجو در کتابخانه"></label><div class="toolbar__spacer"></div>
@@ -126,13 +132,16 @@ function pageLibrary(tab) {
     </select><button class="icon-btn" type="button" data-action="sort-dir" aria-label="${STORE.ui.sortDir === -1 ? 'نزولی' : 'صعودی'}" title="${STORE.ui.sortDir === -1 ? 'نزولی' : 'صعودی'}"><span style="display:inline-flex;transform:rotate(${STORE.ui.sortDir === -1 ? '90' : '-90'}deg)">${icon('chevron')}</span></button></div>`;
   html += selectionBar();
   if (!all.length) {
-    html += `<div class="surface">${emptyHTML('کتابخانه خالی است', 'فایل‌ها را اضافه کن یا کتابخانه گوشی را اسکن کن.', `${addFilesBtn(true)}${scanBtn()}`)}</div>`;
+    const empty = tab === 'favorites'
+      ? emptyHTML('هنوز آهنگی را دوست نداشته‌ای', 'از منوی هر آهنگ گزینهٔ «افزودن به علاقه‌مندی‌ها» را بزن یا قلب صفحهٔ پخش را لمس کن.', `<a class="btn btn--secondary" href="#/library/songs">همه آهنگ‌ها</a>`)
+      : emptyHTML('کتابخانه خالی است', 'فایل‌ها را اضافه کن یا کتابخانه گوشی را اسکن کن.', `${addFilesBtn(true)}${scanBtn()}`);
+    html += `<div class="surface">${empty}</div>`;
     UI.after = () => {
       const s = $('libSearch'); if (s) s.addEventListener('keydown', e => { if (e.key === 'Enter' && s.value.trim()) navigate('search?q=' + encodeURIComponent(s.value.trim())); });
     };
     return html;
   }
-  if (tab === 'songs') {
+  if (tab === 'songs' || tab === 'favorites') {
     html += songsList(all);
   } else if (tab === 'albums') {
     const groups = groupBy(all, albumKeyOf);

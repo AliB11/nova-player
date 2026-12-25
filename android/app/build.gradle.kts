@@ -21,8 +21,8 @@ android {
         applicationId = "com.nova.equalizer"
         minSdk = 24
         targetSdk = 35
-        versionCode = 14
-        versionName = "2.3.1"
+        versionCode = 15
+        versionName = "2.4.0"
     }
 
     // امضای release فقط اگر کلید محلی + متغیرهای محیطی موجود باشد؛
