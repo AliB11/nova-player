@@ -1326,7 +1326,7 @@ dialog.sheet {
    Built into index.html by build-app.mjs. Edit src/js, not the generated file.
    ============================================================================ */
 
-const APP_VER = '2.4.0';
+const APP_VER = '2.4.1';
 const STORE_KEY = 'nova-v3';
 const LEGACY_KEY = 'nova-v2';
 const DEVICE_KEY = 'nova-deviceLib-v1';
@@ -1923,7 +1923,8 @@ const AE = {
     this.master = x.createGain(); this.master.gain.value = STORE.muted ? 0 : clamp(Number(STORE.volume) || 0, 0, 1);
     this.analyser = x.createAnalyser();
     this.analyser.fftSize = 2048;
-    this.analyser.smoothingTimeConstant = 0.8;
+    // پاسخ تندتر باندها و تشخیص ضرب (۰٫۸ قبلی حملهٔ صدا را بیش از حد نرم می‌کرد)
+    this.analyser.smoothingTimeConstant = 0.72;
     this.bass.connect(this.eq[0]);
     for (let i = 0; i < this.eq.length - 1; i++) this.eq[i].connect(this.eq[i + 1]);
     this.eq[this.eq.length - 1].connect(this.fade);
@@ -1995,7 +1996,11 @@ async function loadMedia(it) {
     if (!it.file) await ensureLocalBlob(it);
     if (!it.file) throw new Error('missing file');
   }
-  if (mediaKey === it.key && audio.src) return;
+  if (mediaKey === it.key && audio.src) {
+    // همان قطعه ولی المنت در حالت خراب (error یا readyState صفر): بازسازی کامل بدون پرش
+    if (!audio.error && audio.readyState > 0) return;
+    mediaKey = '';
+  }
   let src = '';
   if (it.type === 'device' || it.type === 'imported') src = it.uri;
   else if (it.type === 'local') src = URL.createObjectURL(it.file);
@@ -2054,14 +2059,19 @@ function setupMediaEvents() {
     if (audio.readyState === 0) return;
     if (mediaRetries < 2) {
       mediaRetries++;
-      const resume = lastGoodPos > 0.5 ? lastGoodPos : (isFinite(audio.currentTime) ? audio.currentTime : 0);
+      const durSafe = isFinite(audio.duration) ? audio.duration : 0;
+      let resume = lastGoodPos > 0.5 ? lastGoodPos : (isFinite(audio.currentTime) ? audio.currentTime : 0);
+      // نزدیک پایان قطعه، ادامه از همان نقطه یعنی پرش به انتها؛ از شروع پخش کن
+      if (durSafe > 2 && resume > durSafe - 1.5) resume = 0;
       retryResumePos = Math.max(0, resume);
       toast(mediaRetries === 1 ? 'پخش قطع شد؛ از همان‌جا ادامه می‌دهم…' : 'تلاش دوباره برای ادامهٔ قطعه…');
       clearTimeout(retryTimer);
       retryTimer = setTimeout(() => {
         if (!PLAYER.playing || PLAYER.item()?.key !== it.key) return;
+        // اگر پخش خودش سالم ادامه یافته، دیگر reload نکن (عامل پرش/قطع قبلی)
+        if (!audio.error && audio.readyState >= 2 && !audio.paused && !audio.ended) return;
         mediaKey = '';
-        PLAYER.pendingPos = Math.max(0, resume);
+        PLAYER.pendingPos = Math.max(0, retryResumePos);
         PLAYER.playCurrent(true);
       }, 500);
       return;
@@ -2143,6 +2153,15 @@ const PLAYER = {
     try {
       await loadMedia(it);
       if (token !== playToken) return;
+      if (this.pendingPos != null && mediaKey === it.key) {
+        // المنت از قبل بارگذاری شده و loadedmetadata دوباره firing نمی‌شود؛ موقعیت همین‌جا اعمال شود
+        try { audio.currentTime = clamp(this.pendingPos, 0, Math.max(0, (isFinite(audio.duration) ? audio.duration : 0) - 0.05)); } catch (e) {}
+        this.pendingPos = null;
+      } else if (this.pendingPos == null && mediaKey === it.key && isFinite(audio.duration) && audio.duration > 0 &&
+        (audio.ended || audio.currentTime >= audio.duration - 0.25)) {
+        // پخش دوبارهٔ همان قطعه پس از پایان؛ بدون reset، play() بلافاصله ended می‌دهد و پرش/قطع می‌سازد
+        try { audio.currentTime = 0; } catch (e) {}
+      }
       audio.playbackRate = effectiveRate();
       await audio.play();
       if (token !== playToken) return;
@@ -2221,9 +2240,9 @@ const PLAYER = {
   },
   onEnd() {
     if (!audio.ended) return;
-    // اگر قطع‌شدن صدا به‌خاطر فوکوس صوتی ناوبری بوده، ended زودهنگام نباید به قطعهٔ بعد بپرد
-    const durNow = audio.duration;
-    if ((this._resumeAfterFocus || this._ducked) && isFinite(durNow) && durNow > 1 && audio.currentTime < durNow - 1.2) return;
+    // ended زودهنگام (وقفهٔ فوکوس یا باگ WebView) نباید به قطعهٔ بعد بپرد؛ پایان واقعی یعنی currentTime انتهای مدت
+    const durNow = isFinite(audio.duration) ? audio.duration : 0;
+    if (durNow > 2 && audio.currentTime < durNow - 1.5) return;
     const now = Date.now();
     if (now < this._ignoreEndUntil) return;
     const it = this.item();
@@ -2327,9 +2346,13 @@ const PLAYER = {
   },
   saveSession() {
     const it = this.item();
+    let pos = it ? this.contentPos() : 0;
+    // پایان قطعه (یا نزدیک آن) به‌عنوان موقعیت ذخیره نشود؛ وگرنه بازیابی بعدی همان‌جا پرش می‌کند
+    const total = it ? itemContentDur(it) : 0;
+    if (total > 2 && pos >= total - 1.5) pos = 0;
     STORE.session = it ? {
       queue: this.queue.slice(), index: this.qIndex,
-      posContent: this.contentPos(), context: this.context || 'کتابخانه', at: Date.now()
+      posContent: pos, context: this.context || 'کتابخانه', at: Date.now()
     } : null;
     saveStore();
   }
@@ -2346,6 +2369,9 @@ function restoreSession() {
   PLAYER.qIndex = clamp(Number(s.index) || 0, 0, q.length - 1);
   PLAYER.context = s.context || 'کتابخانه';
   PLAYER.pendingPos = Number(s.posContent) || 0;
+  const restored = PLAYER.item();
+  const restoredDur = restored ? itemContentDur(restored) : 0;
+  if (restoredDur > 2 && PLAYER.pendingPos >= restoredDur - 1.5) PLAYER.pendingPos = 0;
   PLAYER.playing = false;
 }
 
@@ -2944,7 +2970,7 @@ function vizFreq(data, n, sr, fftSize, out, t, idle) {
     let s = 0, c = 0;
     for (let j = lo; j <= hi; j++) { s += data[j]; c++; }
     const v = c ? Math.pow(s / c / 255, 0.78) : 0;
-    out[i] += (v - out[i]) * 0.3;
+    out[i] += (v - out[i]) * 0.36;
   }
 }
 function vizInitStars(W, H, dens) {
@@ -3000,13 +3026,23 @@ function vizBackdrop(ctx, W, H, t, b, cx, cy, stars, px, py) {
     const [bx, by, br, col, al] = blobs[i];
     const x = cx + Math.sin(t * 0.13 + i * 1.7) * W * 0.12 + (bx - 0.5) * W * 0.35 + px * 10;
     const y = cy + Math.cos(t * 0.11 + i * 1.3) * H * 0.1 + (by - 0.5) * H * 0.35 + py * 8;
-    const r = Math.min(W, H) * br * (1 + b.level * 0.16 + Math.sin(t * 0.4 + i) * 0.03);
+    const r = Math.min(W, H) * br * (1 + b.level * 0.16 + (i % 2 ? b.mid : b.bass) * 0.14 + Math.sin(t * 0.4 + i) * 0.03);
     const bg = ctx.createRadialGradient(x, y, 0, x, y, r);
     bg.addColorStop(0, vizA(col, al + b.level * 0.035));
     bg.addColorStop(0.55, vizA(col, (al + b.level * 0.035) * 0.35));
     bg.addColorStop(1, vizA(col, 0));
     ctx.fillStyle = bg;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  // پالس ضرب روی کل آسمان؛ همهٔ پریست‌ها ریتم را حس می‌کنند
+  if (b.beat > 0.02) {
+    const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.55);
+    fg.addColorStop(0, vizA(VIZ.accent, 0.055 * b.beat));
+    fg.addColorStop(0.6, vizA(VIZ.violet, 0.02 * b.beat));
+    fg.addColorStop(1, vizA(VIZ.violet, 0));
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, 0, W, H);
   }
 
   for (const s of stars) {
@@ -3016,7 +3052,7 @@ function vizBackdrop(ctx, W, H, t, b, cx, cy, stars, px, py) {
     if (s.y < -4) s.y = H + 4; else if (s.y > H + 4) s.y = -4;
     const sx = s.x + px * 20 * s.z, sy = s.y + py * 13 * s.z;
     const tw = 0.55 + 0.45 * Math.sin(t * s.tw + s.ph);
-    ctx.globalAlpha = (0.16 + 0.66 * s.z) * tw;
+    ctx.globalAlpha = Math.min(1, (0.16 + 0.66 * s.z) * tw * (0.78 + b.treble * 0.55));
     ctx.fillStyle = s.col;
     if (s.r > 1.55) {
       const gg = ctx.createRadialGradient(sx, sy, 0, sx, sy, s.r * 6);
@@ -3044,11 +3080,11 @@ function vizRibbons(ctx, W, H, t, b) {
     const y0 = H * base + Math.sin(t * 0.22 + k * 1.4) * H * 0.05;
     const grad = ctx.createLinearGradient(0, 0, W, 0);
     grad.addColorStop(0, vizA(col, 0));
-    grad.addColorStop(0.28, vizA(col, al + b.level * 0.018));
+    grad.addColorStop(0.28, vizA(col, al + b.level * 0.02 + b.beat * 0.014));
     grad.addColorStop(0.7, vizA(k === 1 ? VIZ.blue : VIZ.ember, al * 0.8));
     grad.addColorStop(1, vizA(col, 0));
     ctx.strokeStyle = grad;
-    ctx.lineWidth = Math.max(12, H * (0.032 + k * 0.008));
+    ctx.lineWidth = Math.max(12, H * (0.032 + k * 0.008 + b.mid * 0.014));
     ctx.beginPath();
     for (let x = -20; x <= W + 20; x += 22) {
       const y = y0 + Math.sin(x / W * 7.5 + t * 0.5 + k * 2) * H * 0.035 + Math.sin(x / W * 2.2 - t * 0.3) * H * 0.025;
@@ -3136,7 +3172,7 @@ function startCanvas(canvas, preset, mini) {
   let px = 0, py = 0, tpx = 0, tpy = 0, beatPrev = 0;
   let stars = [], dust = [], orbiters = [], shocks = [], sparks = [], shooters = [], ringDust = [], streaks = [];
   let bhParticles = [], bhJets = [];
-  let spec = new Float32Array(128), miniSpec = new Float32Array(32);
+  let spec = new Float32Array(128), miniSpec = new Float32Array(32), miniPeaks = new Float32Array(32);
   let bgVignette = null;
   const palette = VIZ;
 
@@ -3935,6 +3971,13 @@ function startCanvas(canvas, preset, mini) {
       ctx.globalAlpha = 0.65;
       ctx.fillStyle = i % 5 === 0 ? VIZ.white : VIZ.gold;
       ctx.fillRect(x, H - h - 4, w, 1.3);
+      // کلاهک قله با میرای آرام؛ نوار کوچک مثل یک متر واقعی رفتار می‌کند
+      miniPeaks[i] = Math.max(v, miniPeaks[i] - 0.014);
+      if (miniPeaks[i] > v + 0.03) {
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = vizA(VIZ.white, 0.8);
+        ctx.fillRect(x, H - Math.max(3, miniPeaks[i] * (H - 6)) - 3, w, 1.2);
+      }
     }
     ctx.globalAlpha = 0.34;
     ctx.fillStyle = vizA(VIZ.accent, 0.6);

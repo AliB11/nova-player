@@ -30,3 +30,5 @@ desktop/dist/
 
 # خروجی ساخت سایت دانلود (Vercel)
 public/
+
+desktop/dist*/

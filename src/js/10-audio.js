@@ -33,7 +33,8 @@ const AE = {
     this.master = x.createGain(); this.master.gain.value = STORE.muted ? 0 : clamp(Number(STORE.volume) || 0, 0, 1);
     this.analyser = x.createAnalyser();
     this.analyser.fftSize = 2048;
-    this.analyser.smoothingTimeConstant = 0.8;
+    // پاسخ تندتر باندها و تشخیص ضرب (۰٫۸ قبلی حملهٔ صدا را بیش از حد نرم می‌کرد)
+    this.analyser.smoothingTimeConstant = 0.72;
     this.bass.connect(this.eq[0]);
     for (let i = 0; i < this.eq.length - 1; i++) this.eq[i].connect(this.eq[i + 1]);
     this.eq[this.eq.length - 1].connect(this.fade);
@@ -105,7 +106,11 @@ async function loadMedia(it) {
     if (!it.file) await ensureLocalBlob(it);
     if (!it.file) throw new Error('missing file');
   }
-  if (mediaKey === it.key && audio.src) return;
+  if (mediaKey === it.key && audio.src) {
+    // همان قطعه ولی المنت در حالت خراب (error یا readyState صفر): بازسازی کامل بدون پرش
+    if (!audio.error && audio.readyState > 0) return;
+    mediaKey = '';
+  }
   let src = '';
   if (it.type === 'device' || it.type === 'imported') src = it.uri;
   else if (it.type === 'local') src = URL.createObjectURL(it.file);
@@ -164,14 +169,19 @@ function setupMediaEvents() {
     if (audio.readyState === 0) return;
     if (mediaRetries < 2) {
       mediaRetries++;
-      const resume = lastGoodPos > 0.5 ? lastGoodPos : (isFinite(audio.currentTime) ? audio.currentTime : 0);
+      const durSafe = isFinite(audio.duration) ? audio.duration : 0;
+      let resume = lastGoodPos > 0.5 ? lastGoodPos : (isFinite(audio.currentTime) ? audio.currentTime : 0);
+      // نزدیک پایان قطعه، ادامه از همان نقطه یعنی پرش به انتها؛ از شروع پخش کن
+      if (durSafe > 2 && resume > durSafe - 1.5) resume = 0;
       retryResumePos = Math.max(0, resume);
       toast(mediaRetries === 1 ? 'پخش قطع شد؛ از همان‌جا ادامه می‌دهم…' : 'تلاش دوباره برای ادامهٔ قطعه…');
       clearTimeout(retryTimer);
       retryTimer = setTimeout(() => {
         if (!PLAYER.playing || PLAYER.item()?.key !== it.key) return;
+        // اگر پخش خودش سالم ادامه یافته، دیگر reload نکن (عامل پرش/قطع قبلی)
+        if (!audio.error && audio.readyState >= 2 && !audio.paused && !audio.ended) return;
         mediaKey = '';
-        PLAYER.pendingPos = Math.max(0, resume);
+        PLAYER.pendingPos = Math.max(0, retryResumePos);
         PLAYER.playCurrent(true);
       }, 500);
       return;
@@ -253,6 +263,15 @@ const PLAYER = {
     try {
       await loadMedia(it);
       if (token !== playToken) return;
+      if (this.pendingPos != null && mediaKey === it.key) {
+        // المنت از قبل بارگذاری شده و loadedmetadata دوباره firing نمی‌شود؛ موقعیت همین‌جا اعمال شود
+        try { audio.currentTime = clamp(this.pendingPos, 0, Math.max(0, (isFinite(audio.duration) ? audio.duration : 0) - 0.05)); } catch (e) {}
+        this.pendingPos = null;
+      } else if (this.pendingPos == null && mediaKey === it.key && isFinite(audio.duration) && audio.duration > 0 &&
+        (audio.ended || audio.currentTime >= audio.duration - 0.25)) {
+        // پخش دوبارهٔ همان قطعه پس از پایان؛ بدون reset، play() بلافاصله ended می‌دهد و پرش/قطع می‌سازد
+        try { audio.currentTime = 0; } catch (e) {}
+      }
       audio.playbackRate = effectiveRate();
       await audio.play();
       if (token !== playToken) return;
@@ -331,9 +350,9 @@ const PLAYER = {
   },
   onEnd() {
     if (!audio.ended) return;
-    // اگر قطع‌شدن صدا به‌خاطر فوکوس صوتی ناوبری بوده، ended زودهنگام نباید به قطعهٔ بعد بپرد
-    const durNow = audio.duration;
-    if ((this._resumeAfterFocus || this._ducked) && isFinite(durNow) && durNow > 1 && audio.currentTime < durNow - 1.2) return;
+    // ended زودهنگام (وقفهٔ فوکوس یا باگ WebView) نباید به قطعهٔ بعد بپرد؛ پایان واقعی یعنی currentTime انتهای مدت
+    const durNow = isFinite(audio.duration) ? audio.duration : 0;
+    if (durNow > 2 && audio.currentTime < durNow - 1.5) return;
     const now = Date.now();
     if (now < this._ignoreEndUntil) return;
     const it = this.item();
@@ -437,9 +456,13 @@ const PLAYER = {
   },
   saveSession() {
     const it = this.item();
+    let pos = it ? this.contentPos() : 0;
+    // پایان قطعه (یا نزدیک آن) به‌عنوان موقعیت ذخیره نشود؛ وگرنه بازیابی بعدی همان‌جا پرش می‌کند
+    const total = it ? itemContentDur(it) : 0;
+    if (total > 2 && pos >= total - 1.5) pos = 0;
     STORE.session = it ? {
       queue: this.queue.slice(), index: this.qIndex,
-      posContent: this.contentPos(), context: this.context || 'کتابخانه', at: Date.now()
+      posContent: pos, context: this.context || 'کتابخانه', at: Date.now()
     } : null;
     saveStore();
   }
@@ -456,6 +479,9 @@ function restoreSession() {
   PLAYER.qIndex = clamp(Number(s.index) || 0, 0, q.length - 1);
   PLAYER.context = s.context || 'کتابخانه';
   PLAYER.pendingPos = Number(s.posContent) || 0;
+  const restored = PLAYER.item();
+  const restoredDur = restored ? itemContentDur(restored) : 0;
+  if (restoredDur > 2 && PLAYER.pendingPos >= restoredDur - 1.5) PLAYER.pendingPos = 0;
   PLAYER.playing = false;
 }
 
