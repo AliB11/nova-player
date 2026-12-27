@@ -389,7 +389,7 @@ function vizFreq(data, n, sr, fftSize, out, t, idle) {
     let s = 0, c = 0;
     for (let j = lo; j <= hi; j++) { s += data[j]; c++; }
     const v = c ? Math.pow(s / c / 255, 0.78) : 0;
-    out[i] += (v - out[i]) * 0.3;
+    out[i] += (v - out[i]) * 0.36;
   }
 }
 function vizInitStars(W, H, dens) {
@@ -445,13 +445,23 @@ function vizBackdrop(ctx, W, H, t, b, cx, cy, stars, px, py) {
     const [bx, by, br, col, al] = blobs[i];
     const x = cx + Math.sin(t * 0.13 + i * 1.7) * W * 0.12 + (bx - 0.5) * W * 0.35 + px * 10;
     const y = cy + Math.cos(t * 0.11 + i * 1.3) * H * 0.1 + (by - 0.5) * H * 0.35 + py * 8;
-    const r = Math.min(W, H) * br * (1 + b.level * 0.16 + Math.sin(t * 0.4 + i) * 0.03);
+    const r = Math.min(W, H) * br * (1 + b.level * 0.16 + (i % 2 ? b.mid : b.bass) * 0.14 + Math.sin(t * 0.4 + i) * 0.03);
     const bg = ctx.createRadialGradient(x, y, 0, x, y, r);
     bg.addColorStop(0, vizA(col, al + b.level * 0.035));
     bg.addColorStop(0.55, vizA(col, (al + b.level * 0.035) * 0.35));
     bg.addColorStop(1, vizA(col, 0));
     ctx.fillStyle = bg;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  // پالس ضرب روی کل آسمان؛ همهٔ پریست‌ها ریتم را حس می‌کنند
+  if (b.beat > 0.02) {
+    const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.55);
+    fg.addColorStop(0, vizA(VIZ.accent, 0.055 * b.beat));
+    fg.addColorStop(0.6, vizA(VIZ.violet, 0.02 * b.beat));
+    fg.addColorStop(1, vizA(VIZ.violet, 0));
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, 0, W, H);
   }
 
   for (const s of stars) {
@@ -461,7 +471,7 @@ function vizBackdrop(ctx, W, H, t, b, cx, cy, stars, px, py) {
     if (s.y < -4) s.y = H + 4; else if (s.y > H + 4) s.y = -4;
     const sx = s.x + px * 20 * s.z, sy = s.y + py * 13 * s.z;
     const tw = 0.55 + 0.45 * Math.sin(t * s.tw + s.ph);
-    ctx.globalAlpha = (0.16 + 0.66 * s.z) * tw;
+    ctx.globalAlpha = Math.min(1, (0.16 + 0.66 * s.z) * tw * (0.78 + b.treble * 0.55));
     ctx.fillStyle = s.col;
     if (s.r > 1.55) {
       const gg = ctx.createRadialGradient(sx, sy, 0, sx, sy, s.r * 6);
@@ -489,11 +499,11 @@ function vizRibbons(ctx, W, H, t, b) {
     const y0 = H * base + Math.sin(t * 0.22 + k * 1.4) * H * 0.05;
     const grad = ctx.createLinearGradient(0, 0, W, 0);
     grad.addColorStop(0, vizA(col, 0));
-    grad.addColorStop(0.28, vizA(col, al + b.level * 0.018));
+    grad.addColorStop(0.28, vizA(col, al + b.level * 0.02 + b.beat * 0.014));
     grad.addColorStop(0.7, vizA(k === 1 ? VIZ.blue : VIZ.ember, al * 0.8));
     grad.addColorStop(1, vizA(col, 0));
     ctx.strokeStyle = grad;
-    ctx.lineWidth = Math.max(12, H * (0.032 + k * 0.008));
+    ctx.lineWidth = Math.max(12, H * (0.032 + k * 0.008 + b.mid * 0.014));
     ctx.beginPath();
     for (let x = -20; x <= W + 20; x += 22) {
       const y = y0 + Math.sin(x / W * 7.5 + t * 0.5 + k * 2) * H * 0.035 + Math.sin(x / W * 2.2 - t * 0.3) * H * 0.025;
@@ -581,7 +591,7 @@ function startCanvas(canvas, preset, mini) {
   let px = 0, py = 0, tpx = 0, tpy = 0, beatPrev = 0;
   let stars = [], dust = [], orbiters = [], shocks = [], sparks = [], shooters = [], ringDust = [], streaks = [];
   let bhParticles = [], bhJets = [];
-  let spec = new Float32Array(128), miniSpec = new Float32Array(32);
+  let spec = new Float32Array(128), miniSpec = new Float32Array(32), miniPeaks = new Float32Array(32);
   let bgVignette = null;
   const palette = VIZ;
 
@@ -1380,6 +1390,13 @@ function startCanvas(canvas, preset, mini) {
       ctx.globalAlpha = 0.65;
       ctx.fillStyle = i % 5 === 0 ? VIZ.white : VIZ.gold;
       ctx.fillRect(x, H - h - 4, w, 1.3);
+      // کلاهک قله با میرای آرام؛ نوار کوچک مثل یک متر واقعی رفتار می‌کند
+      miniPeaks[i] = Math.max(v, miniPeaks[i] - 0.014);
+      if (miniPeaks[i] > v + 0.03) {
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = vizA(VIZ.white, 0.8);
+        ctx.fillRect(x, H - Math.max(3, miniPeaks[i] * (H - 6)) - 3, w, 1.2);
+      }
     }
     ctx.globalAlpha = 0.34;
     ctx.fillStyle = vizA(VIZ.accent, 0.6);

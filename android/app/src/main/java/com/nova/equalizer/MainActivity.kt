@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
         private const val WEB_HOST = "appassets.androidplatform.net"
         private const val WEB_ORIGIN = "https://$WEB_HOST"
         private const val ALBUM_ART_URI = "content://media/external/audio/albumart"
-        private const val ASSET_VERSION = "240" // با versionName هم‌گام نگه داشته شود
+        private const val ASSET_VERSION = "241" // با versionName هم‌گام نگه داشته شود
         private const val TAG = "NovaPlayer"
         private const val MAX_TRACKS = 20000
         private const val CHUNK_SIZE = 180
@@ -446,7 +446,7 @@ class MainActivity : ComponentActivity() {
             val total = pfd.statSize
             var start = 0L
             var end = total - 1
-            var partial = false
+            var hasRange = false
             val range = headers?.entries?.firstOrNull { it.key.equals("Range", true) }?.value
             if (range != null && range.startsWith("bytes=")) {
                 val m = Regex("bytes=(\\d*)-(\\d*)").find(range)
@@ -456,15 +456,27 @@ class MainActivity : ComponentActivity() {
                     if (s.isNotEmpty()) {
                         start = s.toLongOrNull() ?: 0L
                         end = if (e.isNotEmpty()) (e.toLongOrNull() ?: (total - 1)) else total - 1
+                        hasRange = true
                     } else if (e.isNotEmpty()) {
                         // پسوند بازه: آخرین N بایت
                         start = (total - (e.toLongOrNull() ?: 0L)).coerceAtLeast(0)
                         end = total - 1
+                        hasRange = true
                     }
-                    partial = start > 0 || end < total - 1
                 }
             }
-            if (total <= 0 || start >= total) {
+            if (total <= 0) {
+                // حجم نامعلوم (برخی providerها): جریان کامل بدون Range تا پخش ممکن بماند
+                val whole = object : FileInputStream(pfd.fileDescriptor) {
+                    @Throws(IOException::class)
+                    override fun close() {
+                        try { pfd.close() } catch (_: Exception) {}
+                        super.close()
+                    }
+                }
+                return WebResourceResponse(mime, null, 200, "OK", mapOf("Cache-Control" to "no-store"), whole)
+            }
+            if (start >= total) {
                 try { pfd.close() } catch (_: Exception) {}
                 return WebResourceResponse(
                     "audio/mpeg", null, 416, "Range Not Satisfiable",
@@ -493,9 +505,12 @@ class MainActivity : ComponentActivity() {
             val h = HashMap<String, String>()
             h["Accept-Ranges"] = "bytes"
             h["Content-Length"] = len.toString()
+            // پاسخ رسانه هر بار تازه خوانده شود؛ کش تکه‌ای WebView هنگام تکرار یک آهنگ پرش/قطع می‌ساخت
+            h["Cache-Control"] = "no-store"
             var status = 200
             var msg = "OK"
-            if (partial) {
+            // هر درخواست دارای Range (حتی bytes=0-) استاندارد ۲۰۶ می‌گیرد تا پخش‌کننده Range را معتبر بداند
+            if (hasRange) {
                 h["Content-Range"] = "bytes $start-$end/$total"
                 status = 206
                 msg = "Partial Content"
