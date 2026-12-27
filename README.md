@@ -4,13 +4,13 @@
 
 <img src="docs/icon-preview.png" width="104" alt="نُوا پلیر">
 
-**نسخه ۲.۴ — «رصدخانه»**
+**نسخه ۲.۴.۱ — «رصدخانه»**
 
 پلیر آفلاین فارسی با کتابخانهٔ پایدار، پلی‌لیست و صف واقعی، مدیریت فایل، اکولایزر و ویژوالایزر.
 وب تک‌فایلی + اندروید + ویندوز، بدون حساب کاربری و بدون وابستگی به سرویس خارجی.
 
 [![Android APK](https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white)](https://nova-player-psi.vercel.app/)
-[![Windows Setup](https://img.shields.io/badge/Windows-Setup-0078D4?logo=windows&logoColor=white)](installers/NovaPlayer-Setup-2.3.0.exe)
+[![Windows Setup](https://img.shields.io/badge/Windows-Setup-0078D4?logo=windows&logoColor=white)](installers/NovaPlayer-Setup-2.4.1.exe)
 [![Web App](https://img.shields.io/badge/Web-اجرای%20آنلاین-e8a33d)](https://nova-player-psi.vercel.app/app/)
 
 **⬇️ [صفحه دانلود اندروید](https://nova-player-psi.vercel.app/)** · اسکن QR ↓
@@ -37,7 +37,7 @@
 - **نشست تمیز**: موقعیت نزدیک پایان ذخیره نمی‌شود تا بازیابی بعدی از صفر شروع کند.
 - **اندروید پایدارتر**: پاسخ Range همیشه ۲۰۶ با `Content-Range` و `Cache-Control: no-store` (رفع کش تکه‌ای WebView هنگام تکرار آهنگ) و پخش فایل‌های با حجم نامعلوم.
 - **ویژوالایزر بازخوردی‌تر**: پاسخ تندتر باندها و ضرب، پس‌زمینهٔ واکنشی به bass/mid، فلش ضرب روی کل صحنه، ستاره‌های وابسته به treble، روبان‌های ضخیم‌تر با mid/beat و کلاهک قلهٔ میرا روی نوار طیف کوچک.
-- APK نسخهٔ ۲.۴.۱ با `versionCode 16` و کش `nova-v11`؛ نصاب ویندوز مخزن روی ۲.۳.۰ می‌ماند.
+- APK و EXE نسخهٔ ۲.۴.۱ با `versionCode 16` و کش `nova-v11`؛ نصاب ویندوز `NovaPlayer-Setup-2.4.1.exe`.
 
 ## در ۲.۴ چه اضافه شد
 
@@ -179,7 +179,7 @@ cd android
 cd desktop
 npm install
 npm run dist
-# خروجی: desktop/dist/NovaPlayer-Setup-2.3.1.exe
+# خروجی: desktop/dist/NovaPlayer-Setup-2.4.1.exe
 ```
 
 ## استقرار
