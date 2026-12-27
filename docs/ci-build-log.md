@@ -1,7 +1,7 @@
 # گزارش آخرین ساخت CI
 
-- زمان: 2026-12-27T21:17:21Z
-- کامیت: `2f1986580729efd27a2c5ab19b2eafa7edd1cb15`
+- زمان: 2026-12-27T21:40:14Z
+- کامیت: `7276ed23f809d52096c3e89bf3c9e1bfa6be1c35`
 - نتیجه: `success`
 
 ## خطاهای مهم
@@ -27,16 +27,16 @@ w: file:///home/runner/work/nova-player/nova-player/android/app/src/main/java/co
 > Task :app:mergeReleaseJavaResource
 > Task :app:minifyReleaseWithR8
 > Task :app:compileReleaseArtProfile
-> Task :app:lintVitalAnalyzeRelease
-> Task :app:lintVitalReportRelease
-> Task :app:lintVitalRelease
 > Task :app:shrinkReleaseRes
 > Task :app:convertShrunkResourcesToBinaryRelease
 > Task :app:optimizeReleaseResources
 > Task :app:packageRelease
 > Task :app:createReleaseApkListingFileRedirect
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:lintVitalReportRelease
+> Task :app:lintVitalRelease
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 46s
+BUILD SUCCESSFUL in 37s
 46 actionable tasks: 46 executed
 ```
