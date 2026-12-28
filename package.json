@@ -6,8 +6,9 @@
   "scripts": {
     "build:app": "node build-app.mjs",
     "build": "node build-app.mjs && node build-download.mjs",
-    "check": "node design/check.mjs && node build-app.mjs --check && node --check src/js/00-core.js && node --check src/js/10-audio.js && node --check src/js/20-ui.js && node --check src/js/30-pages.js && node --check src/js/40-init.js",
-    "serve": "node build-app.mjs && node build-download.mjs && python3 -m http.server 8080 -d public"
+    "check": "node design/check.mjs && node tools/check-versions.mjs && node build-app.mjs --check && node --check src/js/00-core.js && node --check src/js/10-audio.js && node --check src/js/20-ui.js && node --check src/js/30-pages.js && node --check src/js/40-init.js && node --test tests/*.test.mjs",
+    "serve": "node build-app.mjs && node build-download.mjs && python3 -m http.server 8080 -d public",
+    "test": "node --test tests/*.test.mjs"
   },
   "license": "MIT"
 }

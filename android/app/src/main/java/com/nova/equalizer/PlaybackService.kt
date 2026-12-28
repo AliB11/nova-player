@@ -260,11 +260,16 @@ class PlaybackService : Service() {
         super.onDestroy()
     }
 
-    /** اگر کاربر اپ را از لیست اخیر پاک کرد، سرویس/اعلان گیر نکند */
+    /**
+     * B-21: پاک‌کردن اپ از «اخیر» نباید پخش را قطع کند (رفتار استاندارد پلیرهای موسیقی).
+     * فقط وقتی پخش متوقف است سرویس/اعلان بسته می‌شود تا اعلان سرگردان نماند.
+     */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
-        releaseSession()
-        stopSelf()
+        if (!lastPlaying) {
+            try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) {}
+            releaseSession()
+            stopSelf()
+        }
         super.onTaskRemoved(rootIntent)
     }
 }

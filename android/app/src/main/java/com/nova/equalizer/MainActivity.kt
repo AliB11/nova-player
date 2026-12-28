@@ -82,6 +82,10 @@ class MainActivity : ComponentActivity() {
     private var permissionAskedThisSession = false
     @Volatile private var libraryPushToken = 0
     private var notifPermissionAsked = false
+    private var lastPermissionGranted = false
+    private var libraryPushSucceeded = false
+    // B-11: فقط URIهایی که از Intent گرفته‌ایم اجازهٔ سرو از پل رسانه دارند
+    private val rememberedExternalUris = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private var playbackServiceStarted = false
     private var lastPlaybackTitle = "نُوا پلیر"
     private var lastPlaybackArtist = ""
@@ -255,11 +259,13 @@ class MainActivity : ComponentActivity() {
         val type = intent.type ?: contentResolver.getType(uri) ?: ""
         if (!type.startsWith("audio") && !type.startsWith("video")) return
         val name = queryDisplayName(uri) ?: "آهنگ خارجی"
-        val jsUri = uri.toString().replace("'", "\\'")
-        val jsName = name.replace("'", "\\'").replace("\n", " ")
+        // B-10: هرگز رشتهٔ JS را دستی نساز؛ JSONObject.quote هر کوتیشن/بک‌اسلش/کنترل‌کاراکتری را امن می‌کند
+        val jsUri = JSONObject.quote(uri.toString())
+        val jsName = JSONObject.quote(name)
+        rememberedExternalUris.add(uri.toString())
         webView.post {
             webView.evaluateJavascript(
-                "window.__openAudioUri && window.__openAudioUri('$jsUri', '$jsName')", null
+                "window.__openAudioUri && window.__openAudioUri($jsUri, $jsName)", null
             )
         }
     }
@@ -372,6 +378,7 @@ class MainActivity : ComponentActivity() {
                     offset = end
                 }
                 evaluateLibraryJs(token, "window.__deviceLibraryDone && window.__deviceLibraryDone($total)")
+                if (token == libraryPushToken) libraryPushSucceeded = true
                 Log.i(TAG, "MediaStore: $total tracks")
             } catch (e: Exception) {
                 Log.e(TAG, "MediaStore library push failed", e)
@@ -390,8 +397,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // پس از بازگشت از تنظیمات/دیالوگ مجوز، اگر اجازه هست کتابخانه را دوباره بفرست
-        if (pageReady && hasAudioPermission()) pushLibraryAsync()
+        // B-22: فرستادن کل MediaStore در هر بازگشت، کش ۱٫۵ مگابایتی را بی‌دلیل بازنویسی می‌کرد.
+        // فقط وقتی مجوز تازه گرفته شده (یا اولین بار است) دوباره می‌فرستیم؛ تغییر کتابخانه با
+        // دکمهٔ اسکن/requestLibraryRefresh انجام می‌شود.
+        val granted = hasAudioPermission()
+        if (granted && !lastPermissionGranted && pageReady && !libraryPushSucceeded) pushLibraryAsync()
+        lastPermissionGranted = granted
     }
 
     /* ---------- سرو‌کردن محتوا از مبدأ یکسان ---------- */
@@ -433,7 +444,10 @@ class MainActivity : ComponentActivity() {
     private fun serveExternal(encoded: String, headers: Map<String, String>?): WebResourceResponse? {
         val raw = try { Uri.decode(encoded) } catch (_: Exception) { return notFound() }
         val uri = try { Uri.parse(raw) } catch (_: Exception) { return notFound() }
-        if (uri.scheme != "content" && uri.scheme != "file") return notFound()
+        // B-11: فقط content://هایی که خودمان از Intent دریافت کرده‌ایم سرو می‌شوند؛
+        // file:// و هر مسیر دلخواه دیگر رد می‌شود تا پل رسانه به خوانندهٔ فایل تبدیل نشود.
+        if (uri.scheme != "content") return notFound()
+        if (!rememberedExternalUris.contains(uri.toString())) return notFound()
         val mime = try { contentResolver.getType(uri) } catch (_: Exception) { null } ?: "audio/mpeg"
         return serveUri(uri, headers, mime)
     }

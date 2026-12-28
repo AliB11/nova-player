@@ -29,10 +29,10 @@ static/           فونت Vazirmatn، مارک‌ها
 `40-init.js` در انتها `boot()` را صدا می‌زند:
 
 1. `sanitizeStore` روی `localStorage['nova-v3']`؛ در نبود آن، `migrateV2` روی `nova-v2`.
-2. `applyTheme` + `setupDialogs` + اتصال player bar و ناوبری.
-3. `loadLocalLibrary()` از IndexedDB و `applyDeviceCache()` از کش MediaStore.
-4. `route()` و رندر اولین صفحه.
-5. `restoreSession()` در صورت وجود نشست معتبر.
+2. `applyTheme` + `loadVizTokens` + `setupDialogs` + اتصال player bar و ناوبری.
+3. `await loadDeviceCache()` (IndexedDB، با مهاجرت یک‌بارهٔ `nova-deviceLib-v1`) و `await loadLocalLibrary()`.
+4. `restoreSession()` در صورت وجود نشست معتبر.
+5. `render()` یک‌بار برای اولین مسیر، سپس `updatePlayerUI()`.
 
 ## ۳. داده
 
@@ -47,18 +47,20 @@ static/           فونت Vazirmatn، مارک‌ها
 | `session` | `{queue[], index, posContent, context, at}` |
 | `eq` | `{preset, gains[5]}` |
 | `hidden` | کلیدهای حذف/پنهان‌شده |
-| `imported` | فایل‌های باز‌شده از سیستم (اندروید) |
 | `ui` | `{libraryTab, sort, recentSearches[]}` |
 | بقیه | `volume`, `muted`, `shuffle`, `repeat`, `bass`, `crossfade`, `speed`, `wakeLock` |
 
 `sanitizeStore` همهٔ ورودی را بازسازی می‌کند تا بکاپ/دادهٔ ناقص اپ را خراب نکند. `migrateV2` کلیدهای `file:` را به `local:` نگاشت می‌کند و session قدیمی را به صف یک‌عضوی تبدیل می‌کند.
 
-### IndexedDB (`nova-files-v1`)
+### IndexedDB (`nova-files-v1`، نسخهٔ ۲)
 
 - `meta` (keyPath `id`): `{id, key, fileName, name, title, artist, album, size, lastModified, mime, dur, art, folder}`
 - `blobs` (keyPath `id`): `{id, blob}`
+- `kv` (keyPath `id`): مقادیر جانبی؛ امروز کش کتابخانهٔ گوشی (`device-library`) در آن است تا `localStorage` از سقف ~۵ مگابایت پر نشود.
 
-فایل‌های وب/دسکتاپ بعد از import در IDB می‌مانند. `ensureLocalBlob` هنگام پخش Blob را lazy بار می‌کند. حذف با `deleteLocalItem` هر دو رکورد را پاک می‌کند. `navigator.storage.persist()` در import درخواست می‌شود.
+`idbKvGet`/`idbKvPut` دسترسی به `kv` هستند؛ `idbDeleteFile` مقدار بولی موفقیت برمی‌گرداند تا خطای حذف به کاربر گفته شود.
+
+فایل‌های وب/دسکتاپ بعد از import در IDB می‌مانند. `ensureLocalBlob` هنگام پخش Blob را lazy بار می‌کند. حذف (`removeFromLibrary`) ابتدا آیتم را از `LIB/MAP` برمی‌دارد و رندر می‌کند، سپس رکورد `meta`/`blobs` را از IDB پاک می‌کند؛ شکست حذف به کاربر گزارش می‌شود. `navigator.storage.persist()` در import درخواست می‌شود.
 
 ### کلید آیتم‌ها
 
@@ -73,7 +75,7 @@ synth:<n>                          قطعهٔ تولیدی (جدا از LIB)
 ## ۴. پخش و صف
 
 - `PLAYER.queue` آرایهٔ کلید، `qIndex` ایندکس جاری، `context` برچسب زمینه (کتابخانه/پلی‌لیست/آلبوم/…).
-- `PLAYER.playKeys(keys, startKey, context)` صف و زمینه را می‌سازد؛ `playAt`, `next`, `prev`, `toggle`, `seek` روی همان صف کار می‌کنند.
+- `PLAYER.playKeys(keys, startKey, context)` صف و زمینه را می‌سازد؛ `playCurrent`, `next`, `prev`, `toggle`, `seek` روی همان صف کار می‌کنند.
 - `next/prev` از context بیرون نمی‌زند؛ shuffle با بازچینش صف (قطعهٔ جاری اول می‌ماند) اعمال می‌شود؛ repeat سه‌حالته است (خاموش/همه/یکی).
 - `PLAYER.saveSession()` snapshot صف/ایندکس/موقعیت محتوا/context را در STORE می‌نویسد. موقعیت بر حسب زمان محتوا ذخیره می‌شود تا با speed/کوک اشتباه نشود.
 - `PLAYER.item()` آیتم جاری را از `MAP` می‌دهد.
@@ -155,9 +157,13 @@ synth:<n>                          قطعهٔ تولیدی (جدا از LIB)
 ## ۱۰. تأیید
 
 ```bash
-npm run check
+npm run check          # design gate + همگامی نسخه + drift تولیدشده + node --check + npm test
+npm test               # تست‌های واقعی روی کد تولیدی (node:test، بدون وابستگی)
 node build-download.mjs
-# Playwright: crawl routes، import/reload، playlist/queue flows، هر دو تم
 ```
+
+`tests/` کد `src/js/00-core.js` را در یک زمینهٔ `node:vm` با DOM حداقلی اجرا می‌کند (توابع خالص،
+`sanitizeStore`/`migrateV2`، تحلیل تگ ID3/APIC و روتر). مرورگر واقعی/WebView در CI نیست، پس
+کنترل‌های بصری و بومی همچنان دستی‌اند.
 
 CI علاوه بر این‌ها APK می‌سازد و `installers/NovaPlayer.apk` و `docs/ci-build-log.md` را به‌روز می‌کند.

@@ -50,9 +50,13 @@
   z-index: var(--z-toast);
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
+  border: 0;
   background: var(--color-accent);
   color: var(--color-accent-ink);
+  font: inherit;
+  font-size: var(--text-meta);
   font-weight: var(--weight-semibold);
+  cursor: pointer;
   transform: translateY(-160%);
   transition: transform var(--motion-fast) var(--ease-standard);
 }
@@ -847,12 +851,6 @@ dialog.sheet {
 }
 
 
-/* Now Playing is its own full screen; the persistent player would duplicate its controls. */
-.app-shell.is-now .player-bar { display: none; }
-.app-shell.is-now .bottom-nav { display: none; }
-.app-shell.is-now .main { grid-row: 2 / 5; }
-.app-shell.is-now .page { padding-block-end: var(--space-10); }
-
 
 /* ---------- content art ---------- */
 .cover { width: 100%; height: 100%; object-fit: cover; }
@@ -915,3 +913,67 @@ dialog.sheet {
     outline-offset: -2px;
   }
 }
+
+/* ---------- hidden utility (JS toggles [hidden]) ---------- */
+[hidden] { display: none !important; }
+
+/* ---------- equalizer ---------- */
+.eq-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-3); align-items: end; inline-size: 100%; }
+.eq-band { display: grid; justify-items: center; gap: var(--space-1); min-inline-size: 0; color: var(--color-text-muted); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.eq-band input[type="range"] {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  inline-size: var(--control-md);
+  block-size: 132px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+.eq-val { color: var(--color-text); font-weight: var(--weight-semibold); }
+@media (max-width: 420px) {
+  .eq-grid { gap: var(--space-2); }
+  .eq-band input[type="range"] { block-size: 112px; }
+}
+
+/* ---------- queue ---------- */
+.queue-stack { display: grid; gap: var(--space-2); }
+.queue-stack .section { margin-block-start: 0; }
+
+/* ---------- search ---------- */
+.search-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-block-start: var(--space-3); }
+.chip--removable { gap: 0; padding: 0; padding-inline-start: var(--space-2); }
+.chip__label {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-caption);
+  padding: var(--space-1) var(--space-1);
+  cursor: pointer;
+}
+.chip__x {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.chip__x:hover { background: var(--color-surface-hover); }
+.chip__x svg { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
+
+/* ---------- progress toast (long imports) ---------- */
+.toast--progress { display: inline-flex; align-items: center; gap: var(--space-3); pointer-events: auto; }
+.toast--progress .toast__text { white-space: nowrap; }
+.toast__cancel {
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-caption);
+  padding: 2px var(--space-2);
+  cursor: pointer;
+}
+.toast__cancel:hover { background: var(--color-surface-hover); }

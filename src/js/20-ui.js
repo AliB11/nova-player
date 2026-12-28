@@ -7,17 +7,24 @@ let currentCleanup = null;
 const UI = {
   selection: new Set(), selectMode: false, editPlaylist: false,
   seekDragging: false, seekPreview: 0, contextKeys: [], contextLabel: 'کتابخانه',
-  after: null, vizPreset: 'orbit', m3uMode: false,
-  deviceState: 'idle', deviceError: '', playerArtKey: ''
+  after: null, vizPreset: 'orbit',
+  deviceState: 'idle', deviceError: '', playerArtKey: '',
+  searchQuery: '', searchMore: false
 };
 
+const TOAST_MAX = 3;
 function toast(msg) {
   const box = $('toasts');
   if (!box) return;
+  const last = box.lastElementChild;
+  if (last && last.classList.contains('toast') && last.textContent === msg) return; // پیام تکراری
   const el = document.createElement('div');
   el.className = 'toast';
+  el.setAttribute('role', 'status');
   el.textContent = msg;
   box.appendChild(el);
+  const plain = [...box.children].filter(c => !c.classList.contains('toast--progress'));
+  for (const old of plain.slice(0, Math.max(0, plain.length - TOAST_MAX))) old.remove();
   setTimeout(() => el.remove(), 3200);
 }
 
@@ -34,7 +41,10 @@ function applyTheme() {
     : (STORE.settings.theme === 'light' ? 'light' : 'dark');
   document.documentElement.dataset.theme = t;
   const meta = document.querySelector('meta[name=theme-color]');
-  if (meta) meta.setAttribute('content', t === 'light' ? '#f4f5f7' : '#0b0d12');
+  if (meta) {
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--color-bg').trim();
+    if (bg) meta.setAttribute('content', bg);
+  }
   const use = document.querySelector('#themeBtn use');
   if (use) use.setAttribute('href', t === 'dark' ? '#i-moon' : '#i-sun');
 }
@@ -42,15 +52,17 @@ function setTheme(t) { STORE.settings.theme = t; saveStore(); applyTheme(); if (
 
 function parseRoute() {
   const raw = location.hash.replace(/^#\/?/, '');
-  const [path, qs] = raw.split('?');
+  const qi = raw.indexOf('?');
+  const path = qi < 0 ? raw : raw.slice(0, qi);
+  const qs = qi < 0 ? '' : raw.slice(qi + 1);
   const parts = path.split('/').filter(Boolean).map(p => { try { return decodeURIComponent(p); } catch (e) { return p; } });
-  return { name: parts[0] || 'home', args: parts.slice(1), query: new URLSearchParams(qs || ''), raw };
+  return { name: parts[0] || 'home', args: parts.slice(1), query: new URLSearchParams(qs), raw };
 }
 function navigate(path, replace) {
   const h = '#/' + String(path).replace(/^#?\/?/, '');
-  if (replace) history.replaceState(null, '', h);
+  if (location.hash === h) { render(); return; }
+  if (replace) { history.replaceState(null, '', h); render(); }
   else location.hash = h;
-  if (location.hash === h && !replace) render();
 }
 
 const TITLES = {
@@ -125,6 +137,11 @@ function render() {
   document.title = (TITLES[route.name] || 'نُوا') + ' — نُوا پلیر';
 }
 
+function setPlayButton(btn, playIcon) {
+  if (!btn || btn.dataset.playIcon === playIcon) return;
+  btn.dataset.playIcon = playIcon;
+  btn.innerHTML = `<svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-${playIcon}"/></svg>`;
+}
 function updatePlayerUI() {
   const it = PLAYER.item();
   const has = !!it;
@@ -139,8 +156,10 @@ function updatePlayerUI() {
   $('pFav').classList.toggle('is-favorite', it ? STORE.favorites.includes(it.key) : false);
   $('pFav').disabled = !has;
   const playIcon = PLAYER.playing ? 'pause' : 'play';
-  $('pPlay').innerHTML = `<svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-${playIcon}"/></svg>`;
-  $('pPlayMobile').innerHTML = `<svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-${playIcon}"/></svg>`;
+  // فقط وقتی آیکون عوض شده بازنویسی می‌شود (این تابع ۳ بار در ثانیه اجرا می‌شود)
+  setPlayButton($('pPlay'), playIcon);
+  setPlayButton($('pPlayMobile'), playIcon);
+  setPlayButton($('npPlay'), playIcon);
   const pPlay = $('pPlay'), pMob = $('pPlayMobile');
   pPlay.disabled = !has; pMob.disabled = !has;
   $('pShuffle').classList.toggle('is-active', !!STORE.shuffle);
@@ -155,6 +174,8 @@ function updatePlayerUI() {
   seek.style.setProperty('--seek-progress', (d > 0 ? clamp(p / d, 0, 1) * 100 : 0) + '%');
   $('pCur').textContent = fmt(UI.seekDragging ? UI.seekPreview : p);
   $('pDur').textContent = fmt(d);
+  const seekText = has && d > 0 ? `${fmt(p)} از ${fmt(d)}` : 'موقعیت پخش';
+  seek.setAttribute('aria-valuetext', seekText);
   $('pFav').disabled = !has;
   const npSeek = $('npSeek');
   if (npSeek) {
@@ -163,7 +184,7 @@ function updatePlayerUI() {
     npSeek.style.setProperty('--seek-progress', (d > 0 ? clamp(p / d, 0, 1) * 100 : 0) + '%');
     $('npCur').textContent = fmt(UI.seekDragging ? UI.seekPreview : p);
     $('npDur').textContent = fmt(d);
-    $('npPlay').innerHTML = icon(PLAYER.playing ? 'pause' : 'play', 'icon--solid');
+    npSeek.setAttribute('aria-valuetext', seekText);
     $('npFav').classList.toggle('is-favorite', it ? STORE.favorites.includes(it.key) : false);
     $('npShuffle').classList.toggle('is-active', !!STORE.shuffle);
     $('npRepeat').classList.toggle('is-active', STORE.repeat !== 0);
@@ -179,13 +200,13 @@ function rowHTML(it, opts = {}) {
   const selected = UI.selection.has(it.key);
   const check = UI.selectMode || opts.select ? `<input class="row__checkbox" type="checkbox" ${selected ? 'checked' : ''} data-select="${esc(it.key)}" aria-label="انتخاب ${esc(it.name)}">` : '';
   if (check) {
-    return `<div class="row row--select ${selected ? 'is-selected' : ''} ${current ? 'is-current' : ''}" data-row="${esc(it.key)}" tabindex="0">
+    return `<div class="row row--select ${selected ? 'is-selected' : ''} ${current ? 'is-current' : ''}" role="group" aria-label="${esc(it.name)}${it.artist ? ' از ' + esc(it.artist) : ''}" data-row="${esc(it.key)}" tabindex="0">
       ${check}
       <span class="row__art">${artHTML(it, 'cover')}</span>
       <span class="row__body"><span class="row__title">${esc(it.name)}</span><span class="row__meta">${esc(it.artist || itemSub(it))}${it.album ? ' · ' + esc(it.album) : ''}</span></span>
       <span class="row__duration machine">${it.rawDur || it.dur ? fmt(itemContentDur(it)) : '—'}</span></div>`;
   }
-  return `<div class="row ${current ? 'is-current' : ''}" data-row="${esc(it.key)}" tabindex="0">
+  return `<div class="row ${current ? 'is-current' : ''}" role="group" aria-label="${esc(it.name)}${it.artist ? ' از ' + esc(it.artist) : ''}" data-row="${esc(it.key)}" tabindex="0">
     <span class="row__art">${artHTML(it, 'cover')}</span>
     <span class="row__body"><span class="row__title">${current && PLAYER.playing ? `<span class="row__playing">${icon('volume')}</span> ` : ''}${esc(it.name)}</span><span class="row__meta">${esc(it.artist || itemSub(it))}${it.album ? ' · ' + esc(it.album) : ''}</span></span>
     <button class="icon-btn" type="button" data-menu="${esc(it.key)}" aria-label="گزینه‌های ${esc(it.name)}">${icon('more')}</button>
@@ -213,27 +234,50 @@ function emptyHTML(title, text, actions = '') {
 function closeDialog() { const d = $('modal'); if (d && d.open) d.close(); }
 function openDialog(title, body, actions = '', opts = {}) {
   const d = $('modal');
-  d.innerHTML = `<div class="dialog-card"><div class="dialog-card__head"><div class="dialog-card__title">${esc(title)}</div><button class="icon-btn" type="button" data-close aria-label="بستن">${icon('close')}</button></div><div class="dialog-card__body">${body}</div>${actions ? `<div class="dialog-card__actions">${actions}</div>` : ''}</div>`;
+  d.innerHTML = `<div class="dialog-card" role="document"><div class="dialog-card__head"><h2 class="dialog-card__title" id="dlgTitle">${esc(title)}</h2><button class="icon-btn" type="button" data-close aria-label="بستن">${icon('close')}</button></div><div class="dialog-card__body">${body}</div>${actions ? `<div class="dialog-card__actions">${actions}</div>` : ''}</div>`;
+  d.setAttribute('aria-labelledby', 'dlgTitle');
   if (!d.open) d.showModal();
   d.dataset.static = opts.static ? '1' : '';
   return d;
 }
 function confirmDialog(title, text, label, onYes, danger = true) {
-  openDialog(title, `<p class="secondary">${esc(text)}</p>`, `<button class="btn btn--secondary" type="button" data-close>انصراف</button><button class="btn ${danger ? 'btn--danger' : 'btn--primary'}" type="button" id="dlgYes">${esc(label)}</button>`);
+  openDialog(
+    title,
+    `<p class="secondary">${esc(text)}</p>`,
+    `<button class="btn btn--secondary" type="button" data-close>انصراف</button><button class="btn ${danger ? 'btn--danger' : 'btn--primary'}" type="button" id="dlgYes">${esc(label)}</button>`,
+    { static: !!danger }
+  );
   $('dlgYes').addEventListener('click', () => { closeDialog(); onYes(); });
 }
 function promptDialog(title, label, value, labelOk, onOk) {
-  openDialog(title, `<label class="field"><span class="field__label">${esc(label)}</span><input class="input" id="dlgInput" value="${esc(value || '')}" maxlength="60" autocomplete="off"></label>`, `<button class="btn btn--secondary" type="button" data-close>انصراف</button><button class="btn btn--primary" type="button" id="dlgOk">${esc(labelOk || 'ذخیره')}</button>`);
+  const max = 80;
+  openDialog(title, `<label class="field"><span class="field__label">${esc(label)}</span><input class="input" id="dlgInput" value="${esc(value || '')}" maxlength="${max}" autocomplete="off" aria-describedby="dlgCount"><span class="field__hint" id="dlgCount">۰/${fa(max)}</span></label>`, `<button class="btn btn--secondary" type="button" data-close>انصراف</button><button class="btn btn--primary" type="button" id="dlgOk">${esc(labelOk || 'ذخیره')}</button>`, { static: true });
   const inp = $('dlgInput');
-  setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  const count = $('dlgCount');
+  const paint = () => { if (count) count.textContent = fa(inp.value.length) + '/' + fa(max); };
+  paint();
+  inp.addEventListener('input', paint);
+  setTimeout(() => { inp.focus(); inp.select(); paint(); }, 30);
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('dlgOk').click(); } });
-  $('dlgOk').addEventListener('click', () => { const v = inp.value.trim(); if (!v) return; closeDialog(); onOk(v); });
+  $('dlgOk').addEventListener('click', () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } closeDialog(); onOk(v); });
+}
+function uniquePlaylistName(name, exceptId) {
+  const base = String(name || '').trim() || 'پلی‌لیست';
+  const taken = new Set(STORE.playlists.filter(p => p.id !== exceptId).map(p => p.name));
+  if (!taken.has(base)) return base;
+  for (let n = 2; n < 100; n++) {
+    const candidate = base + ' ' + fa(n);
+    if (!taken.has(candidate)) return candidate;
+  }
+  return base + ' ' + Date.now().toString(36).slice(-3);
 }
 function createPlaylist(onDone) {
-  promptDialog('پلی‌لیست جدید', 'نام پلی‌لیست', '', 'ساخت', name => {
+  promptDialog('پلی‌لیست جدید', 'نام پلی‌لیست', '', 'ساخت', rawName => {
+    const name = uniquePlaylistName(rawName);
     const p = { id: 'pl' + Date.now().toString(36), name, keys: [], createdAt: Date.now(), updatedAt: Date.now() };
     STORE.playlists.push(p); saveStore(); renderSidebarPlaylists(); render();
     toast('پلی‌لیست «' + name + '» ساخته شد');
+    if (name !== rawName.trim()) toast('نام تکراری بود؛ به «' + name + '» تغییر کرد');
     if (onDone) onDone(p);
   });
 }
@@ -267,7 +311,7 @@ function trackActions(key, playlistId) {
     <div class="menu__sep"></div>
     <button class="menu__item" type="button" data-act="addpl">${icon('playlist')}افزودن به پلی‌لیست</button>
     ${inPl ? `<button class="menu__item" type="button" data-act="unpl">${icon('close')}حذف از این پلی‌لیست</button>` : ''}
-    ${it.type === 'local' || it.type === 'device' ? `<div class="menu__sep"></div><button class="menu__item menu__item--danger" type="button" data-act="remove">${icon('trash')}${it.type === 'device' ? 'پنهان کردن از کتابخانه' : 'حذف از کتابخانه'}</button>` : ''}
+    ${it.type === 'local' || it.type === 'device' || it.type === 'imported' ? `<div class="menu__sep"></div><button class="menu__item menu__item--danger" type="button" data-act="remove">${icon('trash')}${it.type === 'device' ? 'پنهان کردن از کتابخانه' : 'حذف از کتابخانه'}</button>` : ''}
   </div>`;
   const d = openDialog(it.name, body, `<button class="btn btn--secondary" type="button" data-close>بستن</button>`);
   d.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
@@ -304,26 +348,45 @@ function toggleSelection(key) {
   render();
 }
 function removeFromLibrary(keys) {
-  const list = keys.slice();
+  const list = keys.filter(k => MAP.has(k));
+  if (!list.length) { toast('آهنگی برای حذف پیدا نشد'); return; }
+  const curKey = PLAYER.item() ? PLAYER.item().key : '';
+  const wasPlaying = PLAYER.playing;
+  const blobs = [];
   for (const k of list) {
     const it = MAP.get(k);
-    if (!it) continue;
     if (it.type === 'device') {
       if (!STORE.hidden.includes(k)) STORE.hidden.push(k);
     } else if (it.type === 'local') {
-      deleteLocalItem(it);
+      blobs.push(it);
     }
+    // حذف از حافظه همین‌جا انجام می‌شود تا رابط کاربری بلافاصله درست شود
+    removeFromMap(k);
+    delete STORE.stats[k];
     STORE.favorites = STORE.favorites.filter(x => x !== k);
     for (const p of STORE.playlists) p.keys = p.keys.filter(x => x !== k);
   }
-  const curKey = PLAYER.item() ? PLAYER.item().key : '';
   PLAYER.queue = PLAYER.queue.filter(k => !list.includes(k));
   if (list.includes(curKey)) {
-    if (PLAYER.queue.length) { PLAYER.qIndex = clamp(PLAYER.qIndex, 0, PLAYER.queue.length - 1); PLAYER.playCurrent(); }
-    else PLAYER.pause();
+    if (PLAYER.queue.length) {
+      PLAYER.qIndex = clamp(PLAYER.qIndex, 0, PLAYER.queue.length - 1);
+      if (wasPlaying) PLAYER.playCurrent(); else PLAYER.pause();
+    } else PLAYER.pause();
   }
-  saveStore(); UI.selection.clear(); render();
+  UI.selection.clear();
+  UI.selectMode = false;
+  saveStore();
+  render();
   toast(fa(list.length) + ' آهنگ از کتابخانه حذف شد');
+  // پاک‌سازی فایل‌ها از IndexedDB بعد از به‌روزرسانی رابط
+  (async () => {
+    let failed = 0;
+    for (const it of blobs) {
+      if (it._url) { try { URL.revokeObjectURL(it._url); } catch (e) {} it._url = null; }
+      if (it.dbKey && !(await idbDeleteFile(it.dbKey))) failed++;
+    }
+    if (failed) toast(fa(failed) + ' فایل از حافظهٔ دستگاه پاک نشد');
+  })();
 }
 
 /* ---------------------------------------------------------------- player --- */
@@ -359,6 +422,15 @@ const VIZ = {
   accent: '#e8a33d', gold: '#ffd27a', ember: '#ff9d4d',
   cyan: '#78d9ea', blue: '#7fa8ff', violet: '#a78bfa', green: '#5ad39a'
 };
+// پالت ویژوالایزر تک‌منبع است: مقادیر از توکن‌های CSS خوانده می‌شوند (اگر نبودند، مقدار پیش‌فرض بالا)
+function loadVizTokens() {
+  const cs = getComputedStyle(document.documentElement);
+  const map = { ink: '--viz-ink', ink2: '--viz-ink-2', white: '--viz-white', accent: '--viz-accent', gold: '--viz-gold', ember: '--viz-ember', cyan: '--viz-cyan', blue: '--viz-blue', violet: '--viz-violet', green: '--viz-green' };
+  for (const [k, token] of Object.entries(map)) {
+    const v = cs.getPropertyValue(token).trim();
+    if (/^#[0-9a-f]{6}$/i.test(v)) VIZ[k] = v;
+  }
+}
 const VIZ_TAU = Math.PI * 2;
 function vizA(hex, a) {
   const n = parseInt(hex.slice(1), 16);

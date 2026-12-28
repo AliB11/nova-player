@@ -188,10 +188,11 @@ npm run dist
 
 GitHub Actions در `.github/workflows/build.yml`:
 
-- `design/check.mjs` و `node --check` همهٔ ماژول‌های `src/js`
+- `design/check.mjs`، `tools/check-versions.mjs` و `npm test` (تست‌های `node:test` بدون وابستگی)
+- `node --check` همهٔ ماژول‌های `src/js`
 - بررسی همگامی `index.html` و `static/` در سه خروجی
-- ساخت APK با Gradle و انتشار آن در `installers/NovaPlayer.apk`
-- به‌روزرسانی `docs/ci-build-log.md` و ساخت GitHub Release روی تگ `v*`
+- ساخت APK با Gradle؛ Artifact در همهٔ شاخه‌ها، کامیت `installers/NovaPlayer.apk` و گزارش CI فقط روی `main`/تگ
+- ساخت GitHub Release روی تگ `v*`
 
 ## ساختار پروژه
 
@@ -212,11 +213,13 @@ design/
 static/                 # فونت Vazirmatn، مارک و آیکون SVG
 build-app.mjs           # ساخت و همگام‌سازی سه خروجی
 build-download.mjs      # ساخت public/ برای Vercel
+tools/check-versions.mjs # گیت همگامی نسخه در همهٔ محل‌های تکرار
+tests/                  # تست‌های node:test روی کد تولیدی
 index.html              # تولیدشده — دستی ویرایش نکنید
 android/                # WebView Kotlin + assets تولیدشده
 desktop/                # Electron + assets تولیدشده
 download/               # صفحه دانلود
-installers/             # APK و EXE آماده
+installers/             # APK و EXE آمادهٔ آخرین نسخه (نسخه‌های قدیمی در GitHub Releases)
 docs/                   # تصاویر، تحقیق و گزارش CI
 ```
 

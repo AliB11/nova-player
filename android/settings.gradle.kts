@@ -1,23 +1,23 @@
 pluginManagement {
     repositories {
-        // میرورها اول — در شبکه‌هایی که dl.google.com در دسترس نیست کار می‌کنند
-        // و روی CI هم بی‌خطرند (در صورت خطا، مخازن رسمی بعد از آن‌ها استفاده می‌شوند)
-        maven("https://maven.aliyun.com/repository/gradle-plugin")
-        maven("https://maven.aliyun.com/repository/google")
-        maven("https://maven.aliyun.com/repository/public")
+        // B-33: مخازن رسمی اول؛ میرورهای ثالث فقط به‌عنوان fallback تا زنجیرهٔ تأمین
+        // از یک آینهٔ واسط حل نشود. (برای شبکه‌های محدود، ترتیب را آگاهانه برعکس کنید.)
         google()
         mavenCentral()
         gradlePluginPortal()
+        maven("https://maven.aliyun.com/repository/gradle-plugin")
+        maven("https://maven.aliyun.com/repository/google")
+        maven("https://maven.aliyun.com/repository/public")
     }
 }
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        maven("https://maven.aliyun.com/repository/google")
-        maven("https://maven.aliyun.com/repository/public")
         google()
         mavenCentral()
+        maven("https://maven.aliyun.com/repository/google")
+        maven("https://maven.aliyun.com/repository/public")
     }
 }
 

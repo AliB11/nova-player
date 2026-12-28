@@ -129,6 +129,18 @@
   --color-selection: #2b2112;
   --color-selection-text: #f0c27a;
   --color-scrim: rgba(0, 0, 0, 0.64);
+
+  /* Visualizer palette (canvas needs literal colours); read once by loadVizTokens() */
+  --viz-ink: #05070c;
+  --viz-ink-2: #0a0f18;
+  --viz-white: #f4f6fa;
+  --viz-accent: #e8a33d;
+  --viz-gold: #ffd27a;
+  --viz-ember: #ff9d4d;
+  --viz-cyan: #78d9ea;
+  --viz-blue: #7fa8ff;
+  --viz-violet: #a78bfa;
+  --viz-green: #5ad39a;
 }
 
 /* Explicit light theme (owner choice, 2026-12-11) */

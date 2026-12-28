@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fa" dir="rtl" data-theme="dark">
+<html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -13,7 +13,8 @@
   try {
     var boot = JSON.parse(localStorage.getItem('nova-v3') || '{}');
     var t = boot && boot.settings && boot.settings.theme;
-    document.documentElement.dataset.theme = (t === 'light') ? 'light' : 'dark';
+    var sysLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+    document.documentElement.dataset.theme = (t === 'light' || (t === 'system' && sysLight)) ? 'light' : 'dark';
   } catch (e) {}
 </script>
 <style>
@@ -148,6 +149,18 @@
   --color-selection: #2b2112;
   --color-selection-text: #f0c27a;
   --color-scrim: rgba(0, 0, 0, 0.64);
+
+  /* Visualizer palette (canvas needs literal colours); read once by loadVizTokens() */
+  --viz-ink: #05070c;
+  --viz-ink-2: #0a0f18;
+  --viz-white: #f4f6fa;
+  --viz-accent: #e8a33d;
+  --viz-gold: #ffd27a;
+  --viz-ember: #ff9d4d;
+  --viz-cyan: #78d9ea;
+  --viz-blue: #7fa8ff;
+  --viz-violet: #a78bfa;
+  --viz-green: #5ad39a;
 }
 
 /* Explicit light theme (owner choice, 2026-12-11) */
@@ -289,9 +302,13 @@
   z-index: var(--z-toast);
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
+  border: 0;
   background: var(--color-accent);
   color: var(--color-accent-ink);
+  font: inherit;
+  font-size: var(--text-meta);
   font-weight: var(--weight-semibold);
+  cursor: pointer;
   transform: translateY(-160%);
   transition: transform var(--motion-fast) var(--ease-standard);
 }
@@ -1086,12 +1103,6 @@ dialog.sheet {
 }
 
 
-/* Now Playing is its own full screen; the persistent player would duplicate its controls. */
-.app-shell.is-now .player-bar { display: none; }
-.app-shell.is-now .bottom-nav { display: none; }
-.app-shell.is-now .main { grid-row: 2 / 5; }
-.app-shell.is-now .page { padding-block-end: var(--space-10); }
-
 
 /* ---------- content art ---------- */
 .cover { width: 100%; height: 100%; object-fit: cover; }
@@ -1155,6 +1166,70 @@ dialog.sheet {
   }
 }
 
+/* ---------- hidden utility (JS toggles [hidden]) ---------- */
+[hidden] { display: none !important; }
+
+/* ---------- equalizer ---------- */
+.eq-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-3); align-items: end; inline-size: 100%; }
+.eq-band { display: grid; justify-items: center; gap: var(--space-1); min-inline-size: 0; color: var(--color-text-muted); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.eq-band input[type="range"] {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  inline-size: var(--control-md);
+  block-size: 132px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+.eq-val { color: var(--color-text); font-weight: var(--weight-semibold); }
+@media (max-width: 420px) {
+  .eq-grid { gap: var(--space-2); }
+  .eq-band input[type="range"] { block-size: 112px; }
+}
+
+/* ---------- queue ---------- */
+.queue-stack { display: grid; gap: var(--space-2); }
+.queue-stack .section { margin-block-start: 0; }
+
+/* ---------- search ---------- */
+.search-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-block-start: var(--space-3); }
+.chip--removable { gap: 0; padding: 0; padding-inline-start: var(--space-2); }
+.chip__label {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-caption);
+  padding: var(--space-1) var(--space-1);
+  cursor: pointer;
+}
+.chip__x {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.chip__x:hover { background: var(--color-surface-hover); }
+.chip__x svg { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
+
+/* ---------- progress toast (long imports) ---------- */
+.toast--progress { display: inline-flex; align-items: center; gap: var(--space-3); pointer-events: auto; }
+.toast--progress .toast__text { white-space: nowrap; }
+.toast__cancel {
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-caption);
+  padding: 2px var(--space-2);
+  cursor: pointer;
+}
+.toast__cancel:hover { background: var(--color-surface-hover); }
+
 /* app-only composition; tokens and kit primitives only */
 #vizCanvas { width: 100%; height: 100%; display: block; }
 .icon-btn.is-muted { color: var(--color-danger); }
@@ -1177,7 +1252,7 @@ dialog.sheet {
 </style>
 </head>
 <body>
-<a class="skip-link" href="#view">رفتن به محتوا</a>
+<button class="skip-link" type="button" data-action="focus-main">رفتن به محتوا</button>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></symbol>
   <symbol id="i-library" viewBox="0 0 24 24"><path d="M5 4h3v16H5zM10.5 4h3v16h-3zM16 5l3 15"/></symbol>
@@ -1310,7 +1385,7 @@ dialog.sheet {
   </nav>
 </div>
 
-<div class="toast-region" id="toasts" aria-live="polite" aria-atomic="true"></div>
+<div class="toast-region" id="toasts" role="status" aria-live="polite"></div>
 <dialog id="modal"></dialog>
 <input id="fileInput" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.opus" multiple hidden>
 <input id="folderInput" type="file" webkitdirectory multiple hidden>
@@ -1330,6 +1405,7 @@ const APP_VER = '2.4.1';
 const STORE_KEY = 'nova-v3';
 const LEGACY_KEY = 'nova-v2';
 const DEVICE_KEY = 'nova-deviceLib-v1';
+const DEVICE_CACHE_ID = 'device-library';
 const MEDIA_BASE = 'https://appassets.androidplatform.net';
 
 const $ = id => document.getElementById(id);
@@ -1345,6 +1421,9 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const norm = s => String(s == null ? '' : s)
   .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
   .replace(/[\u064B-\u065F\u0670]/g, '')
+  .replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, ' ')
+  .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0))
+  .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
   .replace(/\s+/g, ' ').trim().toLowerCase();
 const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
@@ -1371,7 +1450,6 @@ const DEFAULT_STORE = {
   session: null,
   eq: { preset: 'flat', gains: [0, 0, 0, 0, 0] },
   hidden: [],
-  imported: [],
   ui: { libraryTab: 'songs', sort: 'title', sortDir: 1, recentSearches: [] },
   volume: 0.8,
   muted: false,
@@ -1432,14 +1510,21 @@ function sanitizeStore(s) {
     theme: ['dark', 'light', 'system'].includes(st.theme) ? st.theme : 'dark'
   };
   out.favorites = Array.isArray(src.favorites) ? src.favorites.filter(x => typeof x === 'string') : [];
-  out.playlists = Array.isArray(src.playlists) ? src.playlists
-    .filter(p => p && typeof p.id === 'string' && typeof p.name === 'string' && Array.isArray(p.keys))
-    .map(p => ({
-      id: p.id, name: p.name,
-      keys: p.keys.filter(k => typeof k === 'string'),
-      createdAt: Number(p.createdAt) || Date.now(),
-      updatedAt: Number(p.updatedAt) || Date.now()
-    })) : [];
+  out.playlists = [];
+  if (Array.isArray(src.playlists)) {
+    const seenIds = new Set();
+    for (const p of src.playlists) {
+      if (!p || typeof p.id !== 'string' || typeof p.name !== 'string' || !Array.isArray(p.keys)) continue;
+      if (seenIds.has(p.id)) continue; // شناسهٔ تکراری، lookup بر اساس id را خراب می‌کند
+      seenIds.add(p.id);
+      out.playlists.push({
+        id: p.id, name: p.name,
+        keys: [...new Set(p.keys.filter(k => typeof k === 'string'))],
+        createdAt: Number(p.createdAt) || Date.now(),
+        updatedAt: Number(p.updatedAt) || Date.now()
+      });
+    }
+  }
   out.stats = {};
   if (src.stats && typeof src.stats === 'object' && !Array.isArray(src.stats)) {
     for (const [k, v] of Object.entries(src.stats)) {
@@ -1459,7 +1544,6 @@ function sanitizeStore(s) {
   const gains = (Array.isArray(eq.gains) && eq.gains.length === 5) ? eq.gains.map(g => clamp(Number(g) || 0, -12, 12)) : [0, 0, 0, 0, 0];
   out.eq = { preset: ['flat', 'bass', 'vocal', 'treble', 'rock', 'pop', 'jazz', 'classical', 'electronic', 'custom'].includes(eq.preset) ? eq.preset : 'flat', gains };
   out.hidden = Array.isArray(src.hidden) ? src.hidden.filter(x => typeof x === 'string') : [];
-  out.imported = Array.isArray(src.imported) ? src.imported.filter(x => x && typeof x === 'object') : [];
   const ui = (src.ui && typeof src.ui === 'object') ? src.ui : {};
   out.ui = {
     libraryTab: ['songs', 'favorites', 'albums', 'artists', 'folders'].includes(ui.libraryTab) ? ui.libraryTab : 'songs',
@@ -1501,9 +1585,22 @@ function saveStore() {
   clearTimeout(_saveTimer);
   _saveTimer = setTimeout(saveStoreNow, 120);
 }
+let _storeWarned = false;
 function saveStoreNow() {
   clearTimeout(_saveTimer);
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(STORE)); } catch (e) {}
+  try {
+    const json = JSON.stringify(STORE);
+    localStorage.setItem(STORE_KEY, json);
+    if (json.length > 3.5 * 1048576 && !_storeWarned) {
+      _storeWarned = true;
+      toast('حجم دادههای ذخیرهشده از ۳٫۵ مگابایت گذشت؛ ممکن است بخشی از تغییرات ذخیره نشود.');
+    }
+  } catch (e) {
+    if (!_storeWarned) {
+      _storeWarned = true;
+      toast('حافظهٔ ذخیرهسازی پر است؛ تغییرات جدید ذخیره نمیشوند. تعدادی از آهنگها یا پلیلیستها را حذف کن.');
+    }
+  }
 }
 function saveSettings() { saveStore(); }
 
@@ -1520,15 +1617,36 @@ let _db = null;
 function openDB() {
   if (_db) return Promise.resolve(_db);
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open('nova-files-v1', 1);
+    const req = indexedDB.open('nova-files-v1', 2);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs', { keyPath: 'id' });
+      // Small key/value bucket: device library snapshot and other data that must not eat the localStorage quota.
+      if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv', { keyPath: 'id' });
     };
     req.onsuccess = () => { _db = req.result; resolve(_db); };
     req.onerror = () => reject(req.error);
   });
+}
+async function idbKvGet(id) {
+  try {
+    const db = await openDB();
+    const row = await idbReq(db.transaction('kv', 'readonly').objectStore('kv').get(id));
+    return row ? row.value : null;
+  } catch (e) { return null; }
+}
+async function idbKvPut(id, value) {
+  try {
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put({ id, value });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    return true;
+  } catch (e) { return false; }
 }
 function idbReq(req) {
   return new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
@@ -1561,7 +1679,8 @@ async function idbDeleteFile(id) {
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
-  } catch (e) {}
+    return true;
+  } catch (e) { return false; }
 }
 async function storageInfo() {
   try {
@@ -1573,18 +1692,24 @@ async function storageInfo() {
 /* ------------------------------------------------------------------ tags --- */
 function decodeId3Text(bytes, enc) {
   try {
-    if (enc === 1) {
-      let s = '';
-      let start = (bytes[0] === 0xFF && bytes[1] === 0xFE) ? 2 : 0;
+    if (enc === 1 || enc === 2) {
+      // UTF-16 with or without BOM: honour both byte orders, default LE for enc=1 and BE for enc=2.
+      let little = enc === 1;
+      let start = 0;
+      if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) { little = true; start = 2; }
+      else if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) { little = false; start = 2; }
+      let out = '';
       for (let i = start; i + 1 < bytes.length; i += 2) {
-        const c = bytes[i] | (bytes[i + 1] << 8);
+        const c = little ? (bytes[i] | (bytes[i + 1] << 8)) : ((bytes[i] << 8) | bytes[i + 1]);
         if (!c) break;
-        s += String.fromCharCode(c);
+        out += String.fromCharCode(c);
       }
-      return s;
+      return out;
     }
-    if (enc === 3) return new TextDecoder('utf-8').decode(bytes);
-    return new TextDecoder('windows-1256').decode(bytes);
+    const text = enc === 3
+      ? new TextDecoder('utf-8').decode(bytes)
+      : new TextDecoder('windows-1256').decode(bytes);
+    return text.replace(/\0+$/g, '');
   } catch (e) { return ''; }
 }
 
@@ -1610,18 +1735,21 @@ async function readId3(file) {
       else if (id === 'TPE1') out.artist = decodeId3Text(data.subarray(1), data[0]);
       else if (id === 'TALB') out.album = decodeId3Text(data.subarray(1), data[0]);
       else if (id === 'APIC' && data.length > 8) {
+        const enc = data[0];
         let p = 1;
-        while (p < data.length && data[p]) p++;
-        p++;
         let mime = '';
         while (p < data.length && data[p]) { mime += String.fromCharCode(data[p]); p++; }
-        p++;
-        if (data[0] === 1) p += 2;
-        else if (data[0] === 3) p += 1;
-        while (p < data.length && data[p]) p++;
-        p++;
-        if (p < data.length && mime.startsWith('image/')) {
-          out.art = new Blob([data.subarray(p)], { type: mime });
+        p++; // end of the mime string
+        // Description is Latin-1/UTF-8 (1-byte terminator) or UTF-16 (2-byte terminator).
+        if (enc === 1 || enc === 2) {
+          while (p + 1 < data.length && !(data[p] === 0 && data[p + 1] === 0)) p += 2;
+          p += 2;
+        } else {
+          while (p < data.length && data[p]) p++;
+          p++;
+        }
+        if (p < data.length && /^image\//i.test(mime)) {
+          out.art = new Blob([data.subarray(p)], { type: mime.split(';')[0] });
         }
       }
       off += hdr + fsize;
@@ -1634,14 +1762,14 @@ async function shrinkArt(blob) {
   if (!blob) return null;
   try {
     const bmp = await createImageBitmap(blob);
-    const size = 160;
+    const size = 128;
     const scale = Math.min(size / bmp.width, size / bmp.height, 1);
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(bmp.width * scale));
     c.height = Math.max(1, Math.round(bmp.height * scale));
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
     bmp.close && bmp.close();
-    return c.toDataURL('image/jpeg', 0.78);
+    return c.toDataURL('image/jpeg', 0.72);
   } catch (e) {
     return null;
   }
@@ -1656,7 +1784,7 @@ function probeDuration(file) {
     a.preload = 'metadata';
     a.onloadedmetadata = () => finish(isFinite(a.duration) ? a.duration : 0);
     a.onerror = () => finish(0);
-    setTimeout(() => finish(0), 5000);
+    setTimeout(() => finish(0), 3000);
     a.src = u;
   });
 }
@@ -1664,7 +1792,6 @@ function probeDuration(file) {
 /* --------------------------------------------------------------- library --- */
 let LIB = [];
 const MAP = new Map();
-const DEVICE = [];
 
 function addItem(it) {
   if (!it || !it.key) return false;
@@ -1694,39 +1821,76 @@ async function loadLocalLibrary() {
   for (const m of metas) addItem(localItemFromMeta(m));
 }
 
+const IMPORT = { active: false, cancel: false };
+
 async function importAudioFiles(files, folderLabel) {
   const list = Array.from(files || []).filter(isAudioFile);
   if (!list.length) { toast('فایل صوتی معتبری پیدا نشد'); return; }
-  let added = 0, skipped = 0, failed = 0;
-  for (const f of list) {
-    const base = fileBase(f.name);
-    const key = 'local:' + base + '|' + f.size + '|' + (f.lastModified || 0);
-    if (MAP.has(key)) { skipped++; continue; }
-    try {
-      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-      const tags = await readId3(f);
-      const dur = await probeDuration(f);
-      const art = tags.art ? await shrinkArt(tags.art) : null;
-      const meta = {
-        id: uid(), key, fileName: f.name, name: tags.title || base,
-        title: tags.title || base, artist: tags.artist || '', album: tags.album || '',
-        size: f.size, lastModified: f.lastModified || 0, addedAt: Date.now(),
-        mime: f.type || '', dur: dur || 0, art,
-        folder: folderLabel || dirname(f.webkitRelativePath || '')
-      };
-      await idbPutFile(meta, f);
-      const it = localItemFromMeta(meta);
-      it.file = f;
-      addItem(it);
-      added++;
-    } catch (e) { failed++; }
+  if (IMPORT.active) { toast('یک افزودن فایل دیگر در حال اجراست؛ کمی صبر کن'); return; }
+  IMPORT.active = true;
+  IMPORT.cancel = false;
+  let added = 0, skipped = 0, failed = 0, done = 0;
+  const box = $('toasts');
+  let statusEl = null;
+  if (box) {
+    statusEl = document.createElement('div');
+    statusEl.className = 'toast toast--progress';
+    statusEl.innerHTML = '<span class="toast__text"></span><button class="toast__cancel" type="button">لغو</button>';
+    statusEl.querySelector('.toast__cancel').addEventListener('click', () => {
+      IMPORT.cancel = true;
+      const t = statusEl.querySelector('.toast__text');
+      if (t) t.textContent = 'در حال لغو…';
+    });
+    box.appendChild(statusEl);
   }
-  saveStore();
-  render();
+  const setStatus = () => {
+    const t = statusEl && statusEl.querySelector('.toast__text');
+    if (t) t.textContent = 'افزودن ' + fa(done) + ' از ' + fa(list.length) + ' فایل…';
+  };
+  setStatus();
+  if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) {} }
+  const pending = list.slice();
+  const worker = async () => {
+    while (pending.length && !IMPORT.cancel) {
+      const f = pending.shift();
+      const base = fileBase(f.name);
+      const key = 'local:' + base + '|' + f.size + '|' + (f.lastModified || 0);
+      if (MAP.has(key)) { skipped++; done++; setStatus(); continue; }
+      try {
+        const tags = await readId3(f);
+        const dur = await probeDuration(f);
+        const art = tags.art ? await shrinkArt(tags.art) : null;
+        const meta = {
+          id: uid(), key, fileName: f.name, name: tags.title || base,
+          title: tags.title || base, artist: tags.artist || '', album: tags.album || '',
+          size: f.size, lastModified: f.lastModified || 0, addedAt: Date.now(),
+          mime: f.type || '', dur: dur || 0, art,
+          folder: dirname(f.webkitRelativePath || '') || folderLabel || 'فایلهای من'
+        };
+        await idbPutFile(meta, f);
+        const it = localItemFromMeta(meta);
+        it.file = f;
+        addItem(it);
+        added++;
+      } catch (e) { failed++; }
+      done++;
+      setStatus();
+      if (done % 15 === 0) render();
+    }
+  };
+  try {
+    await Promise.all([worker(), worker(), worker()]);
+  } finally {
+    IMPORT.active = false;
+    if (statusEl) statusEl.remove();
+    saveStore();
+    render();
+  }
   const parts = [];
   if (added) parts.push(fa(added) + ' فایل اضافه شد');
   if (skipped) parts.push(fa(skipped) + ' تکراری');
   if (failed) parts.push(fa(failed) + ' خطا');
+  if (IMPORT.cancel) parts.push('لغو شد');
   toast(parts.join(' · ') || 'فایلی اضافه نشد');
 }
 
@@ -1738,12 +1902,6 @@ async function ensureLocalBlob(it) {
   return blob;
 }
 
-async function deleteLocalItem(it) {
-  if (!it || it.type !== 'local') return;
-  await idbDeleteFile(it.dbKey);
-  if (it._url) { try { URL.revokeObjectURL(it._url); } catch (e) {} it._url = null; }
-  removeFromMap(it.key);
-}
 
 function deviceItemFrom(t) {
   const uri = MEDIA_BASE + '/media/' + t.id;
@@ -1758,7 +1916,8 @@ function deviceItemFrom(t) {
   };
 }
 
-function addDeviceItems(arr) {
+function addDeviceItems(arr, opts) {
+  opts = opts || {};
   const hidden = new Set(STORE.hidden || []);
   const existing = new Map(LIB.filter(it => it.type === 'device').map(it => [it.key, it]));
   const next = [];
@@ -1782,24 +1941,40 @@ function addDeviceItems(arr) {
     }
     next.push(it);
   }
-  for (const it of existing.values()) if (!next.includes(it)) removeFromMap(it.key);
+  const nextKeys = new Set(next.map(it => it.key));
+  for (const it of existing.values()) if (!nextKeys.has(it.key)) removeFromMap(it.key);
+  if (opts.persist !== false && Array.isArray(arr) && arr.length) {
+    // اسکن کامل: کلیدهای «پنهان» که دیگر روی گوشی نیستند هم پاک می‌شوند
+    const scanned = new Set((Array.isArray(arr) ? arr : []).filter(t => t && t.id).map(t => 'device:' + MEDIA_BASE + '/media/' + t.id));
+    const keptHidden = (STORE.hidden || []).filter(k => !k.startsWith('device:') || scanned.has(k) || nextKeys.has(k));
+    if (keptHidden.length !== (STORE.hidden || []).length) STORE.hidden = keptHidden;
+  }
   for (const it of next) addItem(it);
-  try {
-    localStorage.setItem(DEVICE_KEY, JSON.stringify((Array.isArray(arr) ? arr : []).slice(0, 8000).map(t => ({
+  if (opts.persist !== false) {
+    const rows = (Array.isArray(arr) ? arr : []).slice(0, 20000).map(t => ({
       id: t.id, title: t.title || '', artist: t.artist || '', album: t.album || '',
       albumId: Number(t.albumId) || 0, duration: Number(t.duration) || 0,
       path: t.path || '', folder: t.folder || '', addedAt: Number(t.addedAt) || 0
-    }))));
-  } catch (e) {}
+    }));
+    // Snapshot lives in IndexedDB: a 20k-track library would otherwise eat the localStorage quota.
+    idbKvPut(DEVICE_CACHE_ID, rows).catch(() => {});
+  }
   saveStore();
-  render();
+  if (opts.rerender !== false) render();
 }
 
-function loadDeviceCache() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(DEVICE_KEY) || '[]');
-    if (Array.isArray(arr) && arr.length) addDeviceItems(arr);
-  } catch (e) {}
+async function loadDeviceCache() {
+  let arr = null;
+  try { arr = await idbKvGet(DEVICE_CACHE_ID); } catch (e) { arr = null; }
+  if (!Array.isArray(arr) || !arr.length) {
+    // One-time migration from the old localStorage cache (frees 1–2 MB of quota).
+    try {
+      const legacy = JSON.parse(localStorage.getItem(DEVICE_KEY) || '[]');
+      if (Array.isArray(legacy) && legacy.length) { arr = legacy; idbKvPut(DEVICE_CACHE_ID, legacy).catch(() => {}); }
+    } catch (e) {}
+    try { localStorage.removeItem(DEVICE_KEY); } catch (e) {}
+  }
+  if (Array.isArray(arr) && arr.length) addDeviceItems(arr, { persist: false, rerender: false });
 }
 
 function scanDeviceLibrary(silent) {
@@ -1826,7 +2001,7 @@ function scanDeviceLibrary(silent) {
 /* ----------------------------------------------------------------- utils --- */
 function itemSub(it) {
   if (!it) return '';
-  if (it.type === 'device') return it.artist ? '🎧 ' + it.artist : '🎧 آهنگ گوشی';
+  if (it.type === 'device') return it.artist || 'آهنگ گوشی';
   if (it.type === 'imported') return 'فایل باز‌شده از سیستم';
   return it.artist || 'فایل شما';
 }
@@ -1845,7 +2020,6 @@ function albumKeyOf(it) { return encodeURIComponent((it.album || 'بدون آل�
 function albumNameOf(key) {
   try { const [a] = decodeURIComponent(key).split('|'); return a || 'بدون آلبوم'; } catch (e) { return 'بدون آلبوم'; }
 }
-function artistNameOf(key) { try { return decodeURIComponent(key) || 'بدون خواننده'; } catch (e) { return 'بدون خواننده'; } }
 function playlistMosaic(pl) {
   const arts = (pl.keys || []).map(k => artOf(MAP.get(k))).filter(Boolean).slice(0, 4);
   if (!arts.length) return `<span class="art-fallback">${icon('playlist')}</span>`;
@@ -2253,7 +2427,7 @@ const PLAYER = {
     if (SLEEP.mode === 'track') { SLEEP.clear(); this.pause(); this.seekContent(0); return; }
     if (this.repeatOne(true)) { this.playing = true; return; }
     const last = this.qIndex === this.queue.length - 1;
-    if (last && STORE.repeat === 0) { this.pause(); this.seekContent(0); return; }
+    if (last && STORE.repeat === 0) { this.pause(); bridgeCall('stopPlaybackService'); this.seekContent(0); return; }
     this.next(true);
   },
   countPlay(it) {
@@ -2274,8 +2448,10 @@ const PLAYER = {
   },
   playNext(keys) {
     const add = (keys || []).filter(k => MAP.has(k));
+    if (!add.length) return;
     if (!this.queue.length) { this.playKeys(add, add[0], 'کتابخانه'); return; }
-    const insert = add.filter(k => k !== this.queue[this.qIndex]);
+    const insert = add.filter(k => !this.queue.includes(k));
+    if (!insert.length) { toast('این آهنگها همین حالا در صف هستند'); return; }
     this.queue.splice(this.qIndex + 1, 0, ...insert);
     toast(insert.length === 1 ? 'در صف پخش بعدی قرار گرفت' : fa(insert.length) + ' آهنگ بعد از قطعه جاری قرار گرفت');
     saveSession();
@@ -2293,14 +2469,22 @@ const PLAYER = {
   queueRemove(i) {
     if (i < 0 || i >= this.queue.length) return;
     const was = i === this.qIndex;
+    const wasPlaying = this.playing;
     this.queue.splice(i, 1);
     if (i < this.qIndex) this.qIndex--;
     if (!this.queue.length) { this.pause(); this.qIndex = -1; this.context = ''; saveSession(); render(); return; }
-    if (was) { this.qIndex = clamp(this.qIndex, 0, this.queue.length - 1); this.pendingPos = null; this.playCurrent(); }
+    if (was) {
+      this.qIndex = clamp(this.qIndex, 0, this.queue.length - 1);
+      this.pendingPos = null;
+      // حذف آهنگ جاری نباید پخش را از حالت توقف روشن کند
+      if (wasPlaying) this.playCurrent();
+      else { updatePlayerUI(); updateMediaSession(); this.syncService(); }
+    }
     saveSession(); render();
   },
   clearQueue() {
     this.pause();
+    bridgeCall('stopPlaybackService');
     this.queue = []; this.qIndex = -1; this.context = '';
     saveSession(); render(); toast('صف پاک شد');
   },
@@ -2498,6 +2682,7 @@ function lyricsHTML() {
   }
   return `<div class="lyrics-list">${LYRICS.lines.map((l, i) => `<button class="lyric-line" type="button" data-lyric="${i}">${esc(l.text || '♪')}</button>`).join('')}</div>`;
 }
+let _lyricIdx = -1;
 function updateLyricsHighlight() {
   if (!LYRICS.lines.length) return;
   const p = PLAYER.contentPos();
@@ -2506,8 +2691,12 @@ function updateLyricsHighlight() {
   document.querySelectorAll('.lyric-line').forEach(el => el.classList.toggle('is-active', Number(el.dataset.lyric) === idx));
   if (route && route.name === 'lyrics') {
     const cur = document.querySelector('.lyric-line.is-active');
-    if (cur) cur.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }
+    // فقط وقتی خط فعال عوض شود و در حال پخش باشیم؛ وگرنه کاربر نمی‌تواند متن را اسکرول کند
+    if (cur && PLAYER.playing && idx !== _lyricIdx) {
+      _lyricIdx = idx;
+      try { cur.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+    }
+  } else _lyricIdx = -1;
 }
 
 /* --------------------------------------------------------- media session --- */
@@ -2518,11 +2707,13 @@ function updateMediaSession() {
   const it = PLAYER.item();
   if (!it) { try { navigator.mediaSession.metadata = null; } catch (e) {} return; }
   try {
+    const cover = artOf(it);
+    const coverType = cover && /^data:(image\/[a-z0-9.+-]+)/i.test(cover) ? RegExp.$1 : 'image/jpeg';
     navigator.mediaSession.metadata = new MediaMetadata({
       title: it.name || 'نُوا',
       artist: it.artist || 'نُوا',
       album: it.album || '',
-      artwork: artOf(it) ? [{ src: artOf(it), sizes: '256x256', type: 'image/png' }] : []
+      artwork: cover ? [{ src: cover, sizes: '128x128', type: coverType }] : []
     });
     navigator.mediaSession.playbackState = PLAYER.playing ? 'playing' : 'paused';
     if (navigator.mediaSession.setPositionState) {
@@ -2552,17 +2743,21 @@ async function updateWakeLock() {
   const on = !!(PLAYER.playing && STORE.wakeLock !== false);
   bridgeCall('setKeepScreenOn', on);
   try {
-    if (on && navigator.wakeLock) { if (!_wakeLock) _wakeLock = await navigator.wakeLock.request('screen'); }
-    else if (_wakeLock) { await _wakeLock.release(); _wakeLock = null; }
-  } catch (e) {}
+    if (on && navigator.wakeLock) {
+      if (!_wakeLock) {
+        _wakeLock = await navigator.wakeLock.request('screen');
+        if (_wakeLock) _wakeLock.addEventListener('release', () => { _wakeLock = null; });
+      }
+    } else if (_wakeLock) { await _wakeLock.release(); _wakeLock = null; }
+  } catch (e) { _wakeLock = null; }
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { _wakeLock = null; updateWakeLock(); }
+  if (!document.hidden) updateWakeLock();
   saveSession();
 });
 window.addEventListener('pagehide', () => { saveStoreNow(); PLAYER.saveSession(); });
 
-setInterval(() => { if (PLAYER.item()) PLAYER.saveSession(); }, 8000);
+setInterval(() => { if (PLAYER.item() && PLAYER.playing) PLAYER.saveSession(); }, 20000);
 
 function crossfadeTick() {
   if (!PLAYER.playing || !AE.ctx || !STORE.crossfade) return;
@@ -2576,7 +2771,6 @@ function crossfadeTick() {
   AE.scheduleFadeOut(AE.ctx.currentTime, fadeDur);
 }
 setInterval(crossfadeTick, 200);
-setInterval(() => { if (route && (route.name === 'now' || route.name === 'lyrics')) updateLyricsHighlight(); }, 900);
 
 /* ---- 20-ui.js ---- */
 /* ============================================================================
@@ -2588,17 +2782,24 @@ let currentCleanup = null;
 const UI = {
   selection: new Set(), selectMode: false, editPlaylist: false,
   seekDragging: false, seekPreview: 0, contextKeys: [], contextLabel: 'کتابخانه',
-  after: null, vizPreset: 'orbit', m3uMode: false,
-  deviceState: 'idle', deviceError: '', playerArtKey: ''
+  after: null, vizPreset: 'orbit',
+  deviceState: 'idle', deviceError: '', playerArtKey: '',
+  searchQuery: '', searchMore: false
 };
 
+const TOAST_MAX = 3;
 function toast(msg) {
   const box = $('toasts');
   if (!box) return;
+  const last = box.lastElementChild;
+  if (last && last.classList.contains('toast') && last.textContent === msg) return; // پیام تکراری
   const el = document.createElement('div');
   el.className = 'toast';
+  el.setAttribute('role', 'status');
   el.textContent = msg;
   box.appendChild(el);
+  const plain = [...box.children].filter(c => !c.classList.contains('toast--progress'));
+  for (const old of plain.slice(0, Math.max(0, plain.length - TOAST_MAX))) old.remove();
   setTimeout(() => el.remove(), 3200);
 }
 
@@ -2615,7 +2816,10 @@ function applyTheme() {
     : (STORE.settings.theme === 'light' ? 'light' : 'dark');
   document.documentElement.dataset.theme = t;
   const meta = document.querySelector('meta[name=theme-color]');
-  if (meta) meta.setAttribute('content', t === 'light' ? '#f4f5f7' : '#0b0d12');
+  if (meta) {
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--color-bg').trim();
+    if (bg) meta.setAttribute('content', bg);
+  }
   const use = document.querySelector('#themeBtn use');
   if (use) use.setAttribute('href', t === 'dark' ? '#i-moon' : '#i-sun');
 }
@@ -2623,15 +2827,17 @@ function setTheme(t) { STORE.settings.theme = t; saveStore(); applyTheme(); if (
 
 function parseRoute() {
   const raw = location.hash.replace(/^#\/?/, '');
-  const [path, qs] = raw.split('?');
+  const qi = raw.indexOf('?');
+  const path = qi < 0 ? raw : raw.slice(0, qi);
+  const qs = qi < 0 ? '' : raw.slice(qi + 1);
   const parts = path.split('/').filter(Boolean).map(p => { try { return decodeURIComponent(p); } catch (e) { return p; } });
-  return { name: parts[0] || 'home', args: parts.slice(1), query: new URLSearchParams(qs || ''), raw };
+  return { name: parts[0] || 'home', args: parts.slice(1), query: new URLSearchParams(qs), raw };
 }
 function navigate(path, replace) {
   const h = '#/' + String(path).replace(/^#?\/?/, '');
-  if (replace) history.replaceState(null, '', h);
+  if (location.hash === h) { render(); return; }
+  if (replace) { history.replaceState(null, '', h); render(); }
   else location.hash = h;
-  if (location.hash === h && !replace) render();
 }
 
 const TITLES = {
@@ -2706,6 +2912,11 @@ function render() {
   document.title = (TITLES[route.name] || 'نُوا') + ' — نُوا پلیر';
 }
 
+function setPlayButton(btn, playIcon) {
+  if (!btn || btn.dataset.playIcon === playIcon) return;
+  btn.dataset.playIcon = playIcon;
+  btn.innerHTML = `<svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-${playIcon}"/></svg>`;
+}
 function updatePlayerUI() {
   const it = PLAYER.item();
   const has = !!it;
@@ -2720,8 +2931,10 @@ function updatePlayerUI() {
   $('pFav').classList.toggle('is-favorite', it ? STORE.favorites.includes(it.key) : false);
   $('pFav').disabled = !has;
   const playIcon = PLAYER.playing ? 'pause' : 'play';
-  $('pPlay').innerHTML = `<svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-${playIcon}"/></svg>`;
-  $('pPlayMobile').innerHTML = `<svg class="icon icon--solid" viewBox="0 0 24 24"><use href="#i-${playIcon}"/></svg>`;
+  // فقط وقتی آیکون عوض شده بازنویسی می‌شود (این تابع ۳ بار در ثانیه اجرا می‌شود)
+  setPlayButton($('pPlay'), playIcon);
+  setPlayButton($('pPlayMobile'), playIcon);
+  setPlayButton($('npPlay'), playIcon);
   const pPlay = $('pPlay'), pMob = $('pPlayMobile');
   pPlay.disabled = !has; pMob.disabled = !has;
   $('pShuffle').classList.toggle('is-active', !!STORE.shuffle);
@@ -2736,6 +2949,8 @@ function updatePlayerUI() {
   seek.style.setProperty('--seek-progress', (d > 0 ? clamp(p / d, 0, 1) * 100 : 0) + '%');
   $('pCur').textContent = fmt(UI.seekDragging ? UI.seekPreview : p);
   $('pDur').textContent = fmt(d);
+  const seekText = has && d > 0 ? `${fmt(p)} از ${fmt(d)}` : 'موقعیت پخش';
+  seek.setAttribute('aria-valuetext', seekText);
   $('pFav').disabled = !has;
   const npSeek = $('npSeek');
   if (npSeek) {
@@ -2744,7 +2959,7 @@ function updatePlayerUI() {
     npSeek.style.setProperty('--seek-progress', (d > 0 ? clamp(p / d, 0, 1) * 100 : 0) + '%');
     $('npCur').textContent = fmt(UI.seekDragging ? UI.seekPreview : p);
     $('npDur').textContent = fmt(d);
-    $('npPlay').innerHTML = icon(PLAYER.playing ? 'pause' : 'play', 'icon--solid');
+    npSeek.setAttribute('aria-valuetext', seekText);
     $('npFav').classList.toggle('is-favorite', it ? STORE.favorites.includes(it.key) : false);
     $('npShuffle').classList.toggle('is-active', !!STORE.shuffle);
     $('npRepeat').classList.toggle('is-active', STORE.repeat !== 0);
@@ -2760,13 +2975,13 @@ function rowHTML(it, opts = {}) {
   const selected = UI.selection.has(it.key);
   const check = UI.selectMode || opts.select ? `<input class="row__checkbox" type="checkbox" ${selected ? 'checked' : ''} data-select="${esc(it.key)}" aria-label="انتخاب ${esc(it.name)}">` : '';
   if (check) {
-    return `<div class="row row--select ${selected ? 'is-selected' : ''} ${current ? 'is-current' : ''}" data-row="${esc(it.key)}" tabindex="0">
+    return `<div class="row row--select ${selected ? 'is-selected' : ''} ${current ? 'is-current' : ''}" role="group" aria-label="${esc(it.name)}${it.artist ? ' از ' + esc(it.artist) : ''}" data-row="${esc(it.key)}" tabindex="0">
       ${check}
       <span class="row__art">${artHTML(it, 'cover')}</span>
       <span class="row__body"><span class="row__title">${esc(it.name)}</span><span class="row__meta">${esc(it.artist || itemSub(it))}${it.album ? ' · ' + esc(it.album) : ''}</span></span>
       <span class="row__duration machine">${it.rawDur || it.dur ? fmt(itemContentDur(it)) : '—'}</span></div>`;
   }
-  return `<div class="row ${current ? 'is-current' : ''}" data-row="${esc(it.key)}" tabindex="0">
+  return `<div class="row ${current ? 'is-current' : ''}" role="group" aria-label="${esc(it.name)}${it.artist ? ' از ' + esc(it.artist) : ''}" data-row="${esc(it.key)}" tabindex="0">
     <span class="row__art">${artHTML(it, 'cover')}</span>
     <span class="row__body"><span class="row__title">${current && PLAYER.playing ? `<span class="row__playing">${icon('volume')}</span> ` : ''}${esc(it.name)}</span><span class="row__meta">${esc(it.artist || itemSub(it))}${it.album ? ' · ' + esc(it.album) : ''}</span></span>
     <button class="icon-btn" type="button" data-menu="${esc(it.key)}" aria-label="گزینه‌های ${esc(it.name)}">${icon('more')}</button>
@@ -2794,27 +3009,50 @@ function emptyHTML(title, text, actions = '') {
 function closeDialog() { const d = $('modal'); if (d && d.open) d.close(); }
 function openDialog(title, body, actions = '', opts = {}) {
   const d = $('modal');
-  d.innerHTML = `<div class="dialog-card"><div class="dialog-card__head"><div class="dialog-card__title">${esc(title)}</div><button class="icon-btn" type="button" data-close aria-label="بستن">${icon('close')}</button></div><div class="dialog-card__body">${body}</div>${actions ? `<div class="dialog-card__actions">${actions}</div>` : ''}</div>`;
+  d.innerHTML = `<div class="dialog-card" role="document"><div class="dialog-card__head"><h2 class="dialog-card__title" id="dlgTitle">${esc(title)}</h2><button class="icon-btn" type="button" data-close aria-label="بستن">${icon('close')}</button></div><div class="dialog-card__body">${body}</div>${actions ? `<div class="dialog-card__actions">${actions}</div>` : ''}</div>`;
+  d.setAttribute('aria-labelledby', 'dlgTitle');
   if (!d.open) d.showModal();
   d.dataset.static = opts.static ? '1' : '';
   return d;
 }
 function confirmDialog(title, text, label, onYes, danger = true) {
-  openDialog(title, `<p class="secondary">${esc(text)}</p>`, `<button class="btn btn--secondary" type="button" data-close>انصراف</button><button class="btn ${danger ? 'btn--danger' : 'btn--primary'}" type="button" id="dlgYes">${esc(label)}</button>`);
+  openDialog(
+    title,
+    `<p class="secondary">${esc(text)}</p>`,
+    `<button class="btn btn--secondary" type="button" data-close>انصراف</button><button class="btn ${danger ? 'btn--danger' : 'btn--primary'}" type="button" id="dlgYes">${esc(label)}</button>`,
+    { static: !!danger }
+  );
   $('dlgYes').addEventListener('click', () => { closeDialog(); onYes(); });
 }
 function promptDialog(title, label, value, labelOk, onOk) {
-  openDialog(title, `<label class="field"><span class="field__label">${esc(label)}</span><input class="input" id="dlgInput" value="${esc(value || '')}" maxlength="60" autocomplete="off"></label>`, `<button class="btn btn--secondary" type="button" data-close>انصراف</button><button class="btn btn--primary" type="button" id="dlgOk">${esc(labelOk || 'ذخیره')}</button>`);
+  const max = 80;
+  openDialog(title, `<label class="field"><span class="field__label">${esc(label)}</span><input class="input" id="dlgInput" value="${esc(value || '')}" maxlength="${max}" autocomplete="off" aria-describedby="dlgCount"><span class="field__hint" id="dlgCount">۰/${fa(max)}</span></label>`, `<button class="btn btn--secondary" type="button" data-close>انصراف</button><button class="btn btn--primary" type="button" id="dlgOk">${esc(labelOk || 'ذخیره')}</button>`, { static: true });
   const inp = $('dlgInput');
-  setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  const count = $('dlgCount');
+  const paint = () => { if (count) count.textContent = fa(inp.value.length) + '/' + fa(max); };
+  paint();
+  inp.addEventListener('input', paint);
+  setTimeout(() => { inp.focus(); inp.select(); paint(); }, 30);
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('dlgOk').click(); } });
-  $('dlgOk').addEventListener('click', () => { const v = inp.value.trim(); if (!v) return; closeDialog(); onOk(v); });
+  $('dlgOk').addEventListener('click', () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } closeDialog(); onOk(v); });
+}
+function uniquePlaylistName(name, exceptId) {
+  const base = String(name || '').trim() || 'پلی‌لیست';
+  const taken = new Set(STORE.playlists.filter(p => p.id !== exceptId).map(p => p.name));
+  if (!taken.has(base)) return base;
+  for (let n = 2; n < 100; n++) {
+    const candidate = base + ' ' + fa(n);
+    if (!taken.has(candidate)) return candidate;
+  }
+  return base + ' ' + Date.now().toString(36).slice(-3);
 }
 function createPlaylist(onDone) {
-  promptDialog('پلی‌لیست جدید', 'نام پلی‌لیست', '', 'ساخت', name => {
+  promptDialog('پلی‌لیست جدید', 'نام پلی‌لیست', '', 'ساخت', rawName => {
+    const name = uniquePlaylistName(rawName);
     const p = { id: 'pl' + Date.now().toString(36), name, keys: [], createdAt: Date.now(), updatedAt: Date.now() };
     STORE.playlists.push(p); saveStore(); renderSidebarPlaylists(); render();
     toast('پلی‌لیست «' + name + '» ساخته شد');
+    if (name !== rawName.trim()) toast('نام تکراری بود؛ به «' + name + '» تغییر کرد');
     if (onDone) onDone(p);
   });
 }
@@ -2848,7 +3086,7 @@ function trackActions(key, playlistId) {
     <div class="menu__sep"></div>
     <button class="menu__item" type="button" data-act="addpl">${icon('playlist')}افزودن به پلی‌لیست</button>
     ${inPl ? `<button class="menu__item" type="button" data-act="unpl">${icon('close')}حذف از این پلی‌لیست</button>` : ''}
-    ${it.type === 'local' || it.type === 'device' ? `<div class="menu__sep"></div><button class="menu__item menu__item--danger" type="button" data-act="remove">${icon('trash')}${it.type === 'device' ? 'پنهان کردن از کتابخانه' : 'حذف از کتابخانه'}</button>` : ''}
+    ${it.type === 'local' || it.type === 'device' || it.type === 'imported' ? `<div class="menu__sep"></div><button class="menu__item menu__item--danger" type="button" data-act="remove">${icon('trash')}${it.type === 'device' ? 'پنهان کردن از کتابخانه' : 'حذف از کتابخانه'}</button>` : ''}
   </div>`;
   const d = openDialog(it.name, body, `<button class="btn btn--secondary" type="button" data-close>بستن</button>`);
   d.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
@@ -2885,26 +3123,45 @@ function toggleSelection(key) {
   render();
 }
 function removeFromLibrary(keys) {
-  const list = keys.slice();
+  const list = keys.filter(k => MAP.has(k));
+  if (!list.length) { toast('آهنگی برای حذف پیدا نشد'); return; }
+  const curKey = PLAYER.item() ? PLAYER.item().key : '';
+  const wasPlaying = PLAYER.playing;
+  const blobs = [];
   for (const k of list) {
     const it = MAP.get(k);
-    if (!it) continue;
     if (it.type === 'device') {
       if (!STORE.hidden.includes(k)) STORE.hidden.push(k);
     } else if (it.type === 'local') {
-      deleteLocalItem(it);
+      blobs.push(it);
     }
+    // حذف از حافظه همین‌جا انجام می‌شود تا رابط کاربری بلافاصله درست شود
+    removeFromMap(k);
+    delete STORE.stats[k];
     STORE.favorites = STORE.favorites.filter(x => x !== k);
     for (const p of STORE.playlists) p.keys = p.keys.filter(x => x !== k);
   }
-  const curKey = PLAYER.item() ? PLAYER.item().key : '';
   PLAYER.queue = PLAYER.queue.filter(k => !list.includes(k));
   if (list.includes(curKey)) {
-    if (PLAYER.queue.length) { PLAYER.qIndex = clamp(PLAYER.qIndex, 0, PLAYER.queue.length - 1); PLAYER.playCurrent(); }
-    else PLAYER.pause();
+    if (PLAYER.queue.length) {
+      PLAYER.qIndex = clamp(PLAYER.qIndex, 0, PLAYER.queue.length - 1);
+      if (wasPlaying) PLAYER.playCurrent(); else PLAYER.pause();
+    } else PLAYER.pause();
   }
-  saveStore(); UI.selection.clear(); render();
+  UI.selection.clear();
+  UI.selectMode = false;
+  saveStore();
+  render();
   toast(fa(list.length) + ' آهنگ از کتابخانه حذف شد');
+  // پاک‌سازی فایل‌ها از IndexedDB بعد از به‌روزرسانی رابط
+  (async () => {
+    let failed = 0;
+    for (const it of blobs) {
+      if (it._url) { try { URL.revokeObjectURL(it._url); } catch (e) {} it._url = null; }
+      if (it.dbKey && !(await idbDeleteFile(it.dbKey))) failed++;
+    }
+    if (failed) toast(fa(failed) + ' فایل از حافظهٔ دستگاه پاک نشد');
+  })();
 }
 
 /* ---------------------------------------------------------------- player --- */
@@ -2940,6 +3197,15 @@ const VIZ = {
   accent: '#e8a33d', gold: '#ffd27a', ember: '#ff9d4d',
   cyan: '#78d9ea', blue: '#7fa8ff', violet: '#a78bfa', green: '#5ad39a'
 };
+// پالت ویژوالایزر تک‌منبع است: مقادیر از توکن‌های CSS خوانده می‌شوند (اگر نبودند، مقدار پیش‌فرض بالا)
+function loadVizTokens() {
+  const cs = getComputedStyle(document.documentElement);
+  const map = { ink: '--viz-ink', ink2: '--viz-ink-2', white: '--viz-white', accent: '--viz-accent', gold: '--viz-gold', ember: '--viz-ember', cyan: '--viz-cyan', blue: '--viz-blue', violet: '--viz-violet', green: '--viz-green' };
+  for (const [k, token] of Object.entries(map)) {
+    const v = cs.getPropertyValue(token).trim();
+    if (/^#[0-9a-f]{6}$/i.test(v)) VIZ[k] = v;
+  }
+}
 const VIZ_TAU = Math.PI * 2;
 function vizA(hex, a) {
   const n = parseInt(hex.slice(1), 16);
@@ -4108,6 +4374,24 @@ function shuffleArray(arr) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
+function liveFilterLib(q) {
+  const box = $('libList');
+  if (!box) return;
+  const n = norm(q);
+  let shown = 0;
+  box.querySelectorAll('.row, .album-card, .queue-row').forEach(el => {
+    const hit = !n || norm(el.textContent || '').includes(n);
+    el.hidden = !hit;
+    if (hit) shown++;
+  });
+  const note = $('libEmptyNote');
+  if (note) note.hidden = !(n && shown === 0);
+}
+function moreRow(total, shown, label) {
+  if (total <= shown) return '';
+  return `<div class="search-more"><span class="meta muted">نمایش ${fa(shown)} از ${fa(total)} ${label}</span><button class="btn btn--secondary" type="button" data-action="search-more">نمایش بقیه</button></div>`;
+}
+const EQ_PRESET_FA = { flat: 'تخت', bass: 'بیس', vocal: 'آواز', rock: 'راک', pop: 'پاپ', jazz: 'جاز', classical: 'کلاسیک', electronic: 'الکترونیک', treble: 'تریبل', custom: 'سفارشی' };
 function playContext(shuffle) {
   const keys = UI.contextKeys;
   if (!keys.length) { toast('چیزی برای پخش نیست'); return; }
@@ -4117,7 +4401,7 @@ function playContext(shuffle) {
 
 /* ------------------------------------------------------------------ home --- */
 function pageHome() {
-  const { all, local, device, item: cur } = { ...libraryStats(), item: PLAYER.item() };
+  const { all } = libraryStats();
   const allSorted = sortItems(all);
   extendContext(allSorted.map(i => i.key), 'کتابخانه');
   const current = PLAYER.item();
@@ -4192,7 +4476,7 @@ function pageLibrary(tab) {
   html += `<div class="tabs" role="tablist" aria-label="نمای کتابخانه">
     ${[['songs', 'آهنگ‌ها'], ['favorites', 'علاقه‌مندی‌ها'], ['albums', 'آلبوم‌ها'], ['artists', 'خواننده‌ها'], ['folders', 'پوشه‌ها']].map(([k, n]) => {
       const c = k === 'songs' ? base.length : k === 'favorites' ? favCount : k === 'albums' ? new Set(base.map(i => albumKeyOf(i))).size : k === 'artists' ? new Set(base.map(i => i.artist || 'بدون خواننده')).size : new Set(base.map(i => i.folder || 'فایل‌های من')).size;
-      return `<a class="tab ${tab === k ? 'is-active' : ''}" href="#/library/${k}">${n}<span class="tab__count">${fa(c)}</span></a>`;
+      return `<a class="tab ${tab === k ? 'is-active' : ''}" role="tab" aria-selected="${tab === k ? 'true' : 'false'}" href="#/library/${k}">${n}<span class="tab__count">${fa(c)}</span></a>`;
     }).join('')}</div>`;
   html += `<div class="toolbar"><label class="search-field" style="flex:1 1 240px;max-width:420px">${icon('search')}<input id="libSearch" type="search" placeholder="جستجو در کتابخانه…" aria-label="جستجو در کتابخانه"></label><div class="toolbar__spacer"></div>
     <select class="select" id="sortSel" aria-label="مرتب‌سازی" style="max-width:210px">
@@ -4209,6 +4493,7 @@ function pageLibrary(tab) {
     };
     return html;
   }
+  html += `<div id="libList">`;
   if (tab === 'songs' || tab === 'favorites') {
     html += songsList(all);
   } else if (tab === 'albums') {
@@ -4227,9 +4512,13 @@ function pageLibrary(tab) {
     const entries = sortGroupEntries([...groups.entries()].map(([name, items]) => ({ name, items })), g => g.name, g => g.items);
     html += `<div class="list">${entries.map(g => `<a class="row" href="#/folder/${encodeURIComponent(g.name)}" data-link><span class="row__art">${icon('folder')}</span><span class="row__body"><span class="row__title">${esc(g.name)}</span><span class="row__meta">${fa(g.items.length)} آهنگ</span></span><span class="row__duration">›</span></a>`).join('')}</div>`;
   }
+  html += `</div><p class="meta muted" id="libEmptyNote" hidden>موردی با این عبارت در این نما پیدا نشد؛ Enter را بزن تا همه‌جا جستجو شود.</p>`;
   UI.after = () => {
     const s = $('libSearch');
-    if (s) s.addEventListener('keydown', e => { if (e.key === 'Enter' && s.value.trim()) navigate('search?q=' + encodeURIComponent(s.value.trim())); });
+    if (s) {
+      s.addEventListener('input', () => liveFilterLib(s.value));
+      s.addEventListener('keydown', e => { if (e.key === 'Enter' && s.value.trim()) { e.preventDefault(); navigate('search?q=' + encodeURIComponent(s.value.trim())); } });
+    }
     const sort = $('sortSel');
     if (sort) sort.addEventListener('change', () => {
       STORE.ui.sort = sort.value;
@@ -4398,9 +4687,10 @@ function pageSearch(q) {
   const actions = '';
   let html = pageHead('جستجو', 'در آهنگ‌ها، آلبوم‌ها، خواننده‌ها و پلی‌لیست‌ها', actions);
   html += `<form class="search-field" data-search-form style="max-width:640px;margin-block-end:var(--space-5)">${icon('search')}<input id="searchInput" type="search" value="${esc(query)}" placeholder="نام آهنگ، خواننده یا آلبوم…" aria-label="جستجو"></form>`;
+  if (UI.searchQuery !== query) { UI.searchQuery = query; UI.searchMore = false; }
   if (!query) {
     if (STORE.ui.recentSearches.length) {
-      html += `<section class="section"><div class="section-head"><h2>جستجوهای اخیر</h2></div><div class="inline">${STORE.ui.recentSearches.map(s => `<button class="chip chip--accent" type="button" data-search-chip="${esc(s)}">${esc(s)}</button>`).join('')}</div></section>`;
+      html += `<section class="section"><div class="section-head"><h2>جستجوهای اخیر</h2><button class="btn btn--secondary" type="button" data-action="clear-recent-searches">پاک کردن همه</button></div><div class="inline">${STORE.ui.recentSearches.map(s => `<span class="chip chip--accent chip--removable"><button class="chip__label" type="button" data-search-chip="${esc(s)}">${esc(s)}</button><button class="chip__x" type="button" data-search-forget="${esc(s)}" aria-label="حذف «${esc(s)}» از جستجوهای اخیر">${icon('close')}</button></span>`).join('')}</div></section>`;
     } else {
       html += `<div class="surface">${emptyHTML('چه چیزی را جستجو می‌کنی؟', 'نام آهنگ، خواننده، آلبوم یا پلی‌لیست را بنویس.', '')}</div>`;
     }
@@ -4418,9 +4708,12 @@ function pageSearch(q) {
     return html + `<div class="surface">${emptyHTML('چیزی پیدا نشد', 'عبارت دیگری را امتحان کن.', `<button class="btn btn--secondary" type="button" data-search-chip="">پاک کردن</button>`)}</div>`;
   }
   html += `<div class="stack stack--lg">`;
-  if (songs.length) html += `<section><div class="section-head"><h2>آهنگ‌ها</h2><span class="meta muted">${fa(songs.length)}</span></div>${songsList(songs.slice(0, 60))}</section>`;
-  if (albums.length) html += `<section><div class="section-head"><h2>آلبوم‌ها</h2></div><div class="card-grid">${albums.slice(0, 12).map(g => albumCard(g[0], { count: g.length })).join('')}</div></section>`;
-  if (artists.length) html += `<section><div class="section-head"><h2>خواننده‌ها</h2></div><div class="inline">${artists.slice(0, 20).map(a => `<a class="chip chip--accent" href="#/artist/${encodeURIComponent(a)}">${esc(a)}</a>`).join('')}</div></section>`;
+  const songLimit = UI.searchMore ? songs.length : 60;
+  const albumLimit = UI.searchMore ? albums.length : 12;
+  const artistLimit = UI.searchMore ? artists.length : 20;
+  if (songs.length) html += `<section><div class="section-head"><h2>آهنگ‌ها</h2><span class="meta muted">${fa(songs.length)}</span></div>${songsList(songs.slice(0, songLimit))}${moreRow(songs.length, songLimit, 'آهنگ')}</section>`;
+  if (albums.length) html += `<section><div class="section-head"><h2>آلبوم‌ها</h2><span class="meta muted">${fa(albums.length)}</span></div><div class="card-grid">${albums.slice(0, albumLimit).map(g => albumCard(g[0], { count: g.length })).join('')}</div>${moreRow(albums.length, albumLimit, 'آلبوم')}</section>`;
+  if (artists.length) html += `<section><div class="section-head"><h2>خواننده‌ها</h2><span class="meta muted">${fa(artists.length)}</span></div><div class="inline">${artists.slice(0, artistLimit).map(a => `<a class="chip chip--accent" href="#/artist/${encodeURIComponent(a)}">${esc(a)}</a>`).join('')}</div>${moreRow(artists.length, artistLimit, 'خواننده')}</section>`;
   if (pls.length) html += `<section><div class="section-head"><h2>پلی‌لیست‌ها</h2></div><div class="card-grid">${pls.map(playlistCard).join('')}</div></section>`;
   html += `</div>`;
   return html;
@@ -4530,7 +4823,7 @@ function pageSettings() {
     ${settingRow('صفحه روشن بماند', 'در اندروید هنگام پخش', `<label class="switch"><input type="checkbox" id="wakeToggle" ${STORE.wakeLock !== false ? 'checked' : ''}><span class="switch__label">فعال</span></label>`)}
   </div></section>`;
   html += `<section class="settings-section"><h2>صدا</h2><div class="settings-card">
-    ${settingRow('اکولایزر ۵ باند', `پریست: ${STORE.eq.preset}`, `<div class="inline">${['flat', 'bass', 'vocal', 'rock', 'pop', 'jazz', 'classical', 'electronic', 'treble', 'custom'].map(p => `<button class="segmented__item ${STORE.eq.preset === p ? 'is-active' : ''}" type="button" data-eq="${p}">${({ flat: 'تخت', bass: 'بیس', vocal: 'آواز', rock: 'راک', pop: 'پاپ', jazz: 'جاز', classical: 'کلاسیک', electronic: 'الکترونیک', treble: 'تریبل', custom: 'سفارشی' })[p]}</button>`).join('')}</div>`)}
+    ${settingRow('اکولایزر ۵ باند', `پریست: ${EQ_PRESET_FA[STORE.eq.preset] || 'سفارشی'}`, `<div class="inline">${Object.keys(EQ_PRESET_FA).map(p => `<button class="segmented__item ${STORE.eq.preset === p ? 'is-active' : ''}" type="button" data-eq="${p}">${EQ_PRESET_FA[p]}</button>`).join('')}</div>`)}
     <div class="setting-row setting-row--stack"><div class="setting-row__text"><div class="setting-row__label">باندها</div><div class="setting-row__hint">۱۰۰ · ۲۵۰ · ۱k · ۴k · ۸k</div></div>
       <div class="eq-grid" style="width:100%">${EQ_FREQS.map((f, i) => `<div class="eq-band"><span class="eq-val">${STORE.eq.gains[i] > 0 ? '+' : ''}${fa(STORE.eq.gains[i])}</span><input type="range" min="-12" max="12" step="1" value="${STORE.eq.gains[i]}" data-eq-band="${i}" aria-label="باند ${f} هرتز"><span>${f >= 1000 ? fa(f / 1000) + 'k' : fa(f)}</span></div>`).join('')}</div>
     </div>
@@ -4545,7 +4838,7 @@ function pageSettings() {
     ${settingRow('افزودن فایل', 'MP3 · WAV · OGG · M4A · FLAC', `<button class="btn btn--secondary" type="button" data-action="add-files">افزودن</button>`)}
     ${settingRow('کتابخانه گوشی', hasBridge() ? 'MediaStore اندروید' : 'فقط در اندروید', hasBridge() ? `<button class="btn btn--secondary" type="button" data-action="scan-device">اسکن</button>` : '—')}
     ${settingRow('آهنگ‌های پنهان‌شده', `${fa((STORE.hidden || []).length)} آهنگ پنهان`, `<button class="btn btn--secondary" type="button" data-action="reset-hidden">بازنشانی</button>`)}
-    ${settingRow('فضای ذخیره‌سازی', 'فایل‌های محلی در IndexedDB', `<span class="meta muted" id="storageStat">—</span>`)}
+    ${settingRow('فضای ذخیره‌سازی', 'فایل‌های محلی در IndexedDB', `<span class="meta muted" id="settingsStorageStat">—</span>`)}
   </div></section>`;
   html += `<section class="settings-section"><h2>داده‌ها</h2><div class="settings-card">
     ${settingRow('پشتیبان‌گیری', 'JSON · بدون فایل صوتی', `<button class="btn btn--secondary" type="button" data-action="export-backup">خروجی</button><button class="btn btn--secondary" type="button" data-action="import-backup">ورود</button>`)}
@@ -4554,7 +4847,17 @@ function pageSettings() {
   html += `<p class="meta muted" style="text-align:center;margin-block-start:var(--space-8)">نُوا پلیر ${fa(APP_VER)} · ساخته‌شده با Web Audio API و Canvas</p>`;
   UI.after = async () => {
     const hzInput = $('hzCustom');
-    if (hzInput) hzInput.addEventListener('change', () => { const v = Number(hzInput.value); if (v >= 400 && v <= 560) setHz(v); else { toast('مقدار بین ۴۰۰ تا ۵۶۰ هرتز باشد'); hzInput.value = STORE.settings.hz; } });
+    if (hzInput) {
+      let hzTimer = 0;
+      const applyHz = () => {
+        const v = Number(hzInput.value);
+        if (v >= 400 && v <= 560) { if (v !== STORE.settings.hz) setHz(v); }
+        else if (hzInput.value !== '') toast('مقدار بین ۴۰۰ تا ۵۶۰ هرتز باشد');
+      };
+      hzInput.addEventListener('input', () => { clearTimeout(hzTimer); hzTimer = setTimeout(applyHz, 400); });
+      hzInput.addEventListener('change', () => { clearTimeout(hzTimer); applyHz(); });
+      hzInput.addEventListener('blur', () => { clearTimeout(hzTimer); applyHz(); if (!(Number(hzInput.value) >= 400 && Number(hzInput.value) <= 560)) hzInput.value = STORE.settings.hz; });
+    }
     document.querySelectorAll('[data-eq-band]').forEach(inp => inp.addEventListener('input', () => {
       const i = Number(inp.dataset.eqBand);
       STORE.eq.gains[i] = Number(inp.value); STORE.eq.preset = 'custom';
@@ -4564,7 +4867,7 @@ function pageSettings() {
     const bass = $('bassToggle'); if (bass) bass.addEventListener('change', () => setBass(bass.checked));
     const wake = $('wakeToggle'); if (wake) wake.addEventListener('change', () => { STORE.wakeLock = wake.checked; saveStore(); updateWakeLock(); });
     const vol = $('setVol'); if (vol) vol.addEventListener('input', () => { STORE.volume = Number(vol.value); STORE.muted = false; saveStore(); AE.init(); AE.setVol(STORE.volume); updatePlayerUI(); });
-    const info = await storageInfo(); const el = $('storageStat'); if (el) el.textContent = bytesFmt(info.usage);
+    const info = await storageInfo(); const el = $('settingsStorageStat'); if (el) el.textContent = bytesFmt(info.usage);
   };
   return html;
 }
@@ -4603,16 +4906,17 @@ function pageVisuals() {
    Nova Player 2.0 — actions, native bridge, boot
    ============================================================================ */
 
+function focusMain() {
+  const view = $('view');
+  if (!view) return;
+  if (!view.hasAttribute('tabindex')) view.setAttribute('tabindex', '-1');
+  view.focus({ preventScroll: false });
+  view.scrollIntoView({ block: 'start' });
+}
 function goBack() {
   if (history.length > 1) history.back();
   else navigate('home', true);
 }
-function playContext(shuffle) {
-  if (!UI.contextKeys.length) { toast('چیزی برای پخش نیست'); return; }
-  const list = shuffle ? shuffleArray(UI.contextKeys) : UI.contextKeys.slice();
-  PLAYER.playKeys(list, list[0], UI.contextLabel || 'کتابخانه');
-}
-
 function bulkAction(action) {
   const keys = [...UI.selection].filter(k => MAP.has(k));
   if (!keys.length) return;
@@ -4818,6 +5122,9 @@ async function doAction(action, el) {
       break;
     }
     case 'playlist-menu': { const pl = STORE.playlists.find(p => p.id === el.dataset.pl); playlistMenu(pl); break; }
+    case 'search-more': UI.searchMore = true; render(); break;
+    case 'clear-recent-searches': STORE.ui.recentSearches = []; saveStore(); render(); toast('جستجوهای اخیر پاک شد'); break;
+    case 'focus-main': focusMain(); break;
     case 'mute': toggleMute(); break;
     default: break;
   }
@@ -4866,6 +5173,8 @@ function setupGlobalEvents() {
     if (eq) { e.preventDefault(); setEQPreset(eq.dataset.eq); return; }
     const viz = e.target.closest('[data-viz]');
     if (viz) { e.preventDefault(); UI.vizPreset = viz.dataset.viz; if (route.name === 'visuals') render(); return; }
+    const forget = e.target.closest('[data-search-forget]');
+    if (forget) { e.preventDefault(); const q = forget.dataset.searchForget; STORE.ui.recentSearches = STORE.ui.recentSearches.filter(x => x !== q); saveStore(); render(); return; }
     const chip = e.target.closest('[data-search-chip]');
     if (chip) { e.preventDefault(); const q = chip.dataset.searchChip; if (q) { const r = STORE.ui.recentSearches.filter(x => x !== q); r.unshift(q); STORE.ui.recentSearches = r.slice(0, 8); saveStore(); } navigate(q ? 'search?q=' + encodeURIComponent(q) : 'search'); return; }
     const lyric = e.target.closest('[data-lyric]');
@@ -5075,13 +5384,14 @@ function registerServiceWorker() {
 
 async function boot() {
   applyTheme();
+  loadVizTokens();
   setupMediaEvents();
   setupMediaSession();
   setupPlayer();
   setupDialogs();
   setupGlobalEvents();
   setupNativeBridge();
-  loadDeviceCache();
+  await loadDeviceCache();
   await loadLocalLibrary();
   restoreSession();
   applyVolume();

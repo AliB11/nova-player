@@ -1,5 +1,5 @@
 /* نُوا پلیر — Service Worker: کش آفلاین پوسته اپ */
-const CACHE = 'nova-v11';
+const CACHE = 'nova-v12';
 const PRECACHE = ['./index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './static/fonts/Vazirmatn-Variable.woff2', './static/nova-mark.svg', './static/nova-icon.svg'];
 
 self.addEventListener('install', e => {
@@ -23,8 +23,11 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put('./index.html', copy)).catch(() => {});
+        // فقط پاسخ سالم کش می‌شود؛ ۴۰۴/۵۰۰ موقت نباید جای پوستهٔ آفلاین را بگیرد
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put('./index.html', copy)).catch(() => {});
+        }
         return res;
       }).catch(() => caches.match('./index.html').then(hit => hit || new Response('', {
         status: 503, statusText: 'Offline'

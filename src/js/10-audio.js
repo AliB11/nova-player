@@ -363,7 +363,7 @@ const PLAYER = {
     if (SLEEP.mode === 'track') { SLEEP.clear(); this.pause(); this.seekContent(0); return; }
     if (this.repeatOne(true)) { this.playing = true; return; }
     const last = this.qIndex === this.queue.length - 1;
-    if (last && STORE.repeat === 0) { this.pause(); this.seekContent(0); return; }
+    if (last && STORE.repeat === 0) { this.pause(); bridgeCall('stopPlaybackService'); this.seekContent(0); return; }
     this.next(true);
   },
   countPlay(it) {
@@ -384,8 +384,10 @@ const PLAYER = {
   },
   playNext(keys) {
     const add = (keys || []).filter(k => MAP.has(k));
+    if (!add.length) return;
     if (!this.queue.length) { this.playKeys(add, add[0], 'کتابخانه'); return; }
-    const insert = add.filter(k => k !== this.queue[this.qIndex]);
+    const insert = add.filter(k => !this.queue.includes(k));
+    if (!insert.length) { toast('این آهنگها همین حالا در صف هستند'); return; }
     this.queue.splice(this.qIndex + 1, 0, ...insert);
     toast(insert.length === 1 ? 'در صف پخش بعدی قرار گرفت' : fa(insert.length) + ' آهنگ بعد از قطعه جاری قرار گرفت');
     saveSession();
@@ -403,14 +405,22 @@ const PLAYER = {
   queueRemove(i) {
     if (i < 0 || i >= this.queue.length) return;
     const was = i === this.qIndex;
+    const wasPlaying = this.playing;
     this.queue.splice(i, 1);
     if (i < this.qIndex) this.qIndex--;
     if (!this.queue.length) { this.pause(); this.qIndex = -1; this.context = ''; saveSession(); render(); return; }
-    if (was) { this.qIndex = clamp(this.qIndex, 0, this.queue.length - 1); this.pendingPos = null; this.playCurrent(); }
+    if (was) {
+      this.qIndex = clamp(this.qIndex, 0, this.queue.length - 1);
+      this.pendingPos = null;
+      // حذف آهنگ جاری نباید پخش را از حالت توقف روشن کند
+      if (wasPlaying) this.playCurrent();
+      else { updatePlayerUI(); updateMediaSession(); this.syncService(); }
+    }
     saveSession(); render();
   },
   clearQueue() {
     this.pause();
+    bridgeCall('stopPlaybackService');
     this.queue = []; this.qIndex = -1; this.context = '';
     saveSession(); render(); toast('صف پاک شد');
   },
@@ -608,6 +618,7 @@ function lyricsHTML() {
   }
   return `<div class="lyrics-list">${LYRICS.lines.map((l, i) => `<button class="lyric-line" type="button" data-lyric="${i}">${esc(l.text || '♪')}</button>`).join('')}</div>`;
 }
+let _lyricIdx = -1;
 function updateLyricsHighlight() {
   if (!LYRICS.lines.length) return;
   const p = PLAYER.contentPos();
@@ -616,8 +627,12 @@ function updateLyricsHighlight() {
   document.querySelectorAll('.lyric-line').forEach(el => el.classList.toggle('is-active', Number(el.dataset.lyric) === idx));
   if (route && route.name === 'lyrics') {
     const cur = document.querySelector('.lyric-line.is-active');
-    if (cur) cur.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }
+    // فقط وقتی خط فعال عوض شود و در حال پخش باشیم؛ وگرنه کاربر نمی‌تواند متن را اسکرول کند
+    if (cur && PLAYER.playing && idx !== _lyricIdx) {
+      _lyricIdx = idx;
+      try { cur.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+    }
+  } else _lyricIdx = -1;
 }
 
 /* --------------------------------------------------------- media session --- */
@@ -628,11 +643,13 @@ function updateMediaSession() {
   const it = PLAYER.item();
   if (!it) { try { navigator.mediaSession.metadata = null; } catch (e) {} return; }
   try {
+    const cover = artOf(it);
+    const coverType = cover && /^data:(image\/[a-z0-9.+-]+)/i.test(cover) ? RegExp.$1 : 'image/jpeg';
     navigator.mediaSession.metadata = new MediaMetadata({
       title: it.name || 'نُوا',
       artist: it.artist || 'نُوا',
       album: it.album || '',
-      artwork: artOf(it) ? [{ src: artOf(it), sizes: '256x256', type: 'image/png' }] : []
+      artwork: cover ? [{ src: cover, sizes: '128x128', type: coverType }] : []
     });
     navigator.mediaSession.playbackState = PLAYER.playing ? 'playing' : 'paused';
     if (navigator.mediaSession.setPositionState) {
@@ -662,17 +679,21 @@ async function updateWakeLock() {
   const on = !!(PLAYER.playing && STORE.wakeLock !== false);
   bridgeCall('setKeepScreenOn', on);
   try {
-    if (on && navigator.wakeLock) { if (!_wakeLock) _wakeLock = await navigator.wakeLock.request('screen'); }
-    else if (_wakeLock) { await _wakeLock.release(); _wakeLock = null; }
-  } catch (e) {}
+    if (on && navigator.wakeLock) {
+      if (!_wakeLock) {
+        _wakeLock = await navigator.wakeLock.request('screen');
+        if (_wakeLock) _wakeLock.addEventListener('release', () => { _wakeLock = null; });
+      }
+    } else if (_wakeLock) { await _wakeLock.release(); _wakeLock = null; }
+  } catch (e) { _wakeLock = null; }
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { _wakeLock = null; updateWakeLock(); }
+  if (!document.hidden) updateWakeLock();
   saveSession();
 });
 window.addEventListener('pagehide', () => { saveStoreNow(); PLAYER.saveSession(); });
 
-setInterval(() => { if (PLAYER.item()) PLAYER.saveSession(); }, 8000);
+setInterval(() => { if (PLAYER.item() && PLAYER.playing) PLAYER.saveSession(); }, 20000);
 
 function crossfadeTick() {
   if (!PLAYER.playing || !AE.ctx || !STORE.crossfade) return;
@@ -686,4 +707,3 @@ function crossfadeTick() {
   AE.scheduleFadeOut(AE.ctx.currentTime, fadeDur);
 }
 setInterval(crossfadeTick, 200);
-setInterval(() => { if (route && (route.name === 'now' || route.name === 'lyrics')) updateLyricsHighlight(); }, 900);
