@@ -106,7 +106,10 @@ The accent's hue stays in the brass band in both sets. Washes (`--color-accent-s
 
 ## Departures from the method
 
-None. No glass, no decorative gradients, no truncation of user text, no zoom lock, no emoji icons. The one deliberate choice outside the defaults is the album-art-as-only-colour rule: it is recorded here because it governs every future screen.
+No glass, no decorative gradients, no truncation of user text, no zoom lock, no emoji icons. Two deliberate choices outside the defaults are recorded here because they govern every future screen:
+
+- **Album art is the only colour source.** The shell stays neutral so covers carry the palette.
+- **Android hides the system status bar** (`MainActivity.hideSystemBars`, re-applied in `onWindowFocusChanged`). The app is a full-bleed surface on phones and the time/battery row is intentionally not part of it; on the web, desktop and Windows builds the normal browser/OS chrome stays. If this changes, it changes here first.
 
 ## Visuals (2.2)
 
@@ -114,6 +117,6 @@ The visualizer is a content surface, not chrome. Each preset is a composed scene
 
 ## What is not part of this kit
 
-- The visualizer palettes: they are content, not chrome; they live in the Visuals preset code and never leak into the shell.
+- The visualizer palettes: they are content, not chrome. The literal colours are declared once as `--viz-*` tokens in `tokens.css` and read at boot by `loadVizTokens()`, so a palette change is a token change; they never leak into shell components.
 - The download page: it uses the same tokens for colour and type but has its own layout; it must not invent a second palette.
 - Third-party surfaces: none in the app.

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fa" dir="rtl" data-theme="dark">
+<html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -13,7 +13,8 @@
   try {
     var boot = JSON.parse(localStorage.getItem('nova-v3') || '{}');
     var t = boot && boot.settings && boot.settings.theme;
-    document.documentElement.dataset.theme = (t === 'light') ? 'light' : 'dark';
+    var sysLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+    document.documentElement.dataset.theme = (t === 'light' || (t === 'system' && sysLight)) ? 'light' : 'dark';
   } catch (e) {}
 </script>
 <style>
@@ -41,7 +42,7 @@
 </style>
 </head>
 <body>
-<a class="skip-link" href="#view">رفتن به محتوا</a>
+<button class="skip-link" type="button" data-action="focus-main">رفتن به محتوا</button>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></symbol>
   <symbol id="i-library" viewBox="0 0 24 24"><path d="M5 4h3v16H5zM10.5 4h3v16h-3zM16 5l3 15"/></symbol>
@@ -174,7 +175,7 @@
   </nav>
 </div>
 
-<div class="toast-region" id="toasts" aria-live="polite" aria-atomic="true"></div>
+<div class="toast-region" id="toasts" role="status" aria-live="polite"></div>
 <dialog id="modal"></dialog>
 <input id="fileInput" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.opus" multiple hidden>
 <input id="folderInput" type="file" webkitdirectory multiple hidden>

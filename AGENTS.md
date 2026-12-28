@@ -10,7 +10,7 @@
 2. **اندروید**: WebView + سرویس پخش پیش‌زمینه (Kotlin).
 3. **ویندوز**: Electron + نصاب NSIS.
 
-نسخهٔ فعلی ۲.۴.۱ با طراحی «رصدخانه» است. تم تیره پیش‌فرض و تم روشن کامل است.
+نسخهٔ فعلی ۲.۴.۲ با طراحی «رصدخانه» است. تم تیره پیش‌فرض و تم روشن کامل است.
 
 ## قانون طلایی: منبع حقیقت
 
@@ -103,12 +103,13 @@ node build-download.mjs
 
 ## انتشار
 
-1. نسخه را هم‌زمان در `package.json`، `desktop/package.json`، `android/app/build.gradle.kts` (`versionCode` + `versionName`) و `MainActivity.kt` (`ASSET_VERSION`) به‌روز کنید.
+1. نسخه را هم‌زمان در `package.json`، `desktop/package.json`، `android/app/build.gradle.kts` (`versionCode` + `versionName`) و `src/js/00-core.js` (`APP_VER`) به‌روز کنید؛ `node tools/check-versions.mjs` (داخل `npm run check`) اختلاف را می‌گیرد.
 2. `CHANGELOG.md` را بنویسید؛ `README.md` و صفحهٔ دانلود را هم‌راستا نگه دارید.
 3. APK را با همان کلید امضای ۱.۵+ بسازید و در `installers/NovaPlayer.apk` بگذارید.
 4. EXE را با نام `installers/NovaPlayer-Setup-<version>.exe` بگذارید.
 5. `node build-app.mjs && node build-download.mjs` را اجرا کنید.
 6. `docs/ci-build-log.md` و `installers/NovaPlayer.apk` توسط CI هم به‌روز می‌شوند؛ آن‌ها را دستی بازنویسی نکنید.
+7. `npm run check` و `npm test` باید سبز باشند؛ نسخه‌های قدیمی نصاب را در مخزن نگه ندارید (Releases یا LFS).
 
 ## دامنهٔ ۲.۴
 

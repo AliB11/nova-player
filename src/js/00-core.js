@@ -4,10 +4,11 @@
    Built into index.html by build-app.mjs. Edit src/js, not the generated file.
    ============================================================================ */
 
-const APP_VER = '2.4.1';
+const APP_VER = '2.4.2';
 const STORE_KEY = 'nova-v3';
 const LEGACY_KEY = 'nova-v2';
 const DEVICE_KEY = 'nova-deviceLib-v1';
+const DEVICE_CACHE_ID = 'device-library';
 const MEDIA_BASE = 'https://appassets.androidplatform.net';
 
 const $ = id => document.getElementById(id);
@@ -23,6 +24,9 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const norm = s => String(s == null ? '' : s)
   .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
   .replace(/[\u064B-\u065F\u0670]/g, '')
+  .replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, ' ')
+  .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0))
+  .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
   .replace(/\s+/g, ' ').trim().toLowerCase();
 const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
@@ -49,7 +53,6 @@ const DEFAULT_STORE = {
   session: null,
   eq: { preset: 'flat', gains: [0, 0, 0, 0, 0] },
   hidden: [],
-  imported: [],
   ui: { libraryTab: 'songs', sort: 'title', sortDir: 1, recentSearches: [] },
   volume: 0.8,
   muted: false,
@@ -110,14 +113,21 @@ function sanitizeStore(s) {
     theme: ['dark', 'light', 'system'].includes(st.theme) ? st.theme : 'dark'
   };
   out.favorites = Array.isArray(src.favorites) ? src.favorites.filter(x => typeof x === 'string') : [];
-  out.playlists = Array.isArray(src.playlists) ? src.playlists
-    .filter(p => p && typeof p.id === 'string' && typeof p.name === 'string' && Array.isArray(p.keys))
-    .map(p => ({
-      id: p.id, name: p.name,
-      keys: p.keys.filter(k => typeof k === 'string'),
-      createdAt: Number(p.createdAt) || Date.now(),
-      updatedAt: Number(p.updatedAt) || Date.now()
-    })) : [];
+  out.playlists = [];
+  if (Array.isArray(src.playlists)) {
+    const seenIds = new Set();
+    for (const p of src.playlists) {
+      if (!p || typeof p.id !== 'string' || typeof p.name !== 'string' || !Array.isArray(p.keys)) continue;
+      if (seenIds.has(p.id)) continue; // شناسهٔ تکراری، lookup بر اساس id را خراب می‌کند
+      seenIds.add(p.id);
+      out.playlists.push({
+        id: p.id, name: p.name,
+        keys: [...new Set(p.keys.filter(k => typeof k === 'string'))],
+        createdAt: Number(p.createdAt) || Date.now(),
+        updatedAt: Number(p.updatedAt) || Date.now()
+      });
+    }
+  }
   out.stats = {};
   if (src.stats && typeof src.stats === 'object' && !Array.isArray(src.stats)) {
     for (const [k, v] of Object.entries(src.stats)) {
@@ -137,7 +147,6 @@ function sanitizeStore(s) {
   const gains = (Array.isArray(eq.gains) && eq.gains.length === 5) ? eq.gains.map(g => clamp(Number(g) || 0, -12, 12)) : [0, 0, 0, 0, 0];
   out.eq = { preset: ['flat', 'bass', 'vocal', 'treble', 'rock', 'pop', 'jazz', 'classical', 'electronic', 'custom'].includes(eq.preset) ? eq.preset : 'flat', gains };
   out.hidden = Array.isArray(src.hidden) ? src.hidden.filter(x => typeof x === 'string') : [];
-  out.imported = Array.isArray(src.imported) ? src.imported.filter(x => x && typeof x === 'object') : [];
   const ui = (src.ui && typeof src.ui === 'object') ? src.ui : {};
   out.ui = {
     libraryTab: ['songs', 'favorites', 'albums', 'artists', 'folders'].includes(ui.libraryTab) ? ui.libraryTab : 'songs',
@@ -179,9 +188,22 @@ function saveStore() {
   clearTimeout(_saveTimer);
   _saveTimer = setTimeout(saveStoreNow, 120);
 }
+let _storeWarned = false;
 function saveStoreNow() {
   clearTimeout(_saveTimer);
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(STORE)); } catch (e) {}
+  try {
+    const json = JSON.stringify(STORE);
+    localStorage.setItem(STORE_KEY, json);
+    if (json.length > 3.5 * 1048576 && !_storeWarned) {
+      _storeWarned = true;
+      toast('حجم دادههای ذخیرهشده از ۳٫۵ مگابایت گذشت؛ ممکن است بخشی از تغییرات ذخیره نشود.');
+    }
+  } catch (e) {
+    if (!_storeWarned) {
+      _storeWarned = true;
+      toast('حافظهٔ ذخیرهسازی پر است؛ تغییرات جدید ذخیره نمیشوند. تعدادی از آهنگها یا پلیلیستها را حذف کن.');
+    }
+  }
 }
 function saveSettings() { saveStore(); }
 
@@ -198,15 +220,36 @@ let _db = null;
 function openDB() {
   if (_db) return Promise.resolve(_db);
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open('nova-files-v1', 1);
+    const req = indexedDB.open('nova-files-v1', 2);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs', { keyPath: 'id' });
+      // Small key/value bucket: device library snapshot and other data that must not eat the localStorage quota.
+      if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv', { keyPath: 'id' });
     };
     req.onsuccess = () => { _db = req.result; resolve(_db); };
     req.onerror = () => reject(req.error);
   });
+}
+async function idbKvGet(id) {
+  try {
+    const db = await openDB();
+    const row = await idbReq(db.transaction('kv', 'readonly').objectStore('kv').get(id));
+    return row ? row.value : null;
+  } catch (e) { return null; }
+}
+async function idbKvPut(id, value) {
+  try {
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put({ id, value });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    return true;
+  } catch (e) { return false; }
 }
 function idbReq(req) {
   return new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
@@ -239,7 +282,8 @@ async function idbDeleteFile(id) {
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
-  } catch (e) {}
+    return true;
+  } catch (e) { return false; }
 }
 async function storageInfo() {
   try {
@@ -251,18 +295,24 @@ async function storageInfo() {
 /* ------------------------------------------------------------------ tags --- */
 function decodeId3Text(bytes, enc) {
   try {
-    if (enc === 1) {
-      let s = '';
-      let start = (bytes[0] === 0xFF && bytes[1] === 0xFE) ? 2 : 0;
+    if (enc === 1 || enc === 2) {
+      // UTF-16 with or without BOM: honour both byte orders, default LE for enc=1 and BE for enc=2.
+      let little = enc === 1;
+      let start = 0;
+      if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) { little = true; start = 2; }
+      else if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) { little = false; start = 2; }
+      let out = '';
       for (let i = start; i + 1 < bytes.length; i += 2) {
-        const c = bytes[i] | (bytes[i + 1] << 8);
+        const c = little ? (bytes[i] | (bytes[i + 1] << 8)) : ((bytes[i] << 8) | bytes[i + 1]);
         if (!c) break;
-        s += String.fromCharCode(c);
+        out += String.fromCharCode(c);
       }
-      return s;
+      return out;
     }
-    if (enc === 3) return new TextDecoder('utf-8').decode(bytes);
-    return new TextDecoder('windows-1256').decode(bytes);
+    const text = enc === 3
+      ? new TextDecoder('utf-8').decode(bytes)
+      : new TextDecoder('windows-1256').decode(bytes);
+    return text.replace(/\0+$/g, '');
   } catch (e) { return ''; }
 }
 
@@ -288,18 +338,21 @@ async function readId3(file) {
       else if (id === 'TPE1') out.artist = decodeId3Text(data.subarray(1), data[0]);
       else if (id === 'TALB') out.album = decodeId3Text(data.subarray(1), data[0]);
       else if (id === 'APIC' && data.length > 8) {
+        const enc = data[0];
         let p = 1;
-        while (p < data.length && data[p]) p++;
-        p++;
         let mime = '';
         while (p < data.length && data[p]) { mime += String.fromCharCode(data[p]); p++; }
-        p++;
-        if (data[0] === 1) p += 2;
-        else if (data[0] === 3) p += 1;
-        while (p < data.length && data[p]) p++;
-        p++;
-        if (p < data.length && mime.startsWith('image/')) {
-          out.art = new Blob([data.subarray(p)], { type: mime });
+        p++; // end of the mime string
+        // Description is Latin-1/UTF-8 (1-byte terminator) or UTF-16 (2-byte terminator).
+        if (enc === 1 || enc === 2) {
+          while (p + 1 < data.length && !(data[p] === 0 && data[p + 1] === 0)) p += 2;
+          p += 2;
+        } else {
+          while (p < data.length && data[p]) p++;
+          p++;
+        }
+        if (p < data.length && /^image\//i.test(mime)) {
+          out.art = new Blob([data.subarray(p)], { type: mime.split(';')[0] });
         }
       }
       off += hdr + fsize;
@@ -312,14 +365,14 @@ async function shrinkArt(blob) {
   if (!blob) return null;
   try {
     const bmp = await createImageBitmap(blob);
-    const size = 160;
+    const size = 128;
     const scale = Math.min(size / bmp.width, size / bmp.height, 1);
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(bmp.width * scale));
     c.height = Math.max(1, Math.round(bmp.height * scale));
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
     bmp.close && bmp.close();
-    return c.toDataURL('image/jpeg', 0.78);
+    return c.toDataURL('image/jpeg', 0.72);
   } catch (e) {
     return null;
   }
@@ -334,7 +387,7 @@ function probeDuration(file) {
     a.preload = 'metadata';
     a.onloadedmetadata = () => finish(isFinite(a.duration) ? a.duration : 0);
     a.onerror = () => finish(0);
-    setTimeout(() => finish(0), 5000);
+    setTimeout(() => finish(0), 3000);
     a.src = u;
   });
 }
@@ -342,7 +395,6 @@ function probeDuration(file) {
 /* --------------------------------------------------------------- library --- */
 let LIB = [];
 const MAP = new Map();
-const DEVICE = [];
 
 function addItem(it) {
   if (!it || !it.key) return false;
@@ -372,39 +424,76 @@ async function loadLocalLibrary() {
   for (const m of metas) addItem(localItemFromMeta(m));
 }
 
+const IMPORT = { active: false, cancel: false };
+
 async function importAudioFiles(files, folderLabel) {
   const list = Array.from(files || []).filter(isAudioFile);
   if (!list.length) { toast('فایل صوتی معتبری پیدا نشد'); return; }
-  let added = 0, skipped = 0, failed = 0;
-  for (const f of list) {
-    const base = fileBase(f.name);
-    const key = 'local:' + base + '|' + f.size + '|' + (f.lastModified || 0);
-    if (MAP.has(key)) { skipped++; continue; }
-    try {
-      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-      const tags = await readId3(f);
-      const dur = await probeDuration(f);
-      const art = tags.art ? await shrinkArt(tags.art) : null;
-      const meta = {
-        id: uid(), key, fileName: f.name, name: tags.title || base,
-        title: tags.title || base, artist: tags.artist || '', album: tags.album || '',
-        size: f.size, lastModified: f.lastModified || 0, addedAt: Date.now(),
-        mime: f.type || '', dur: dur || 0, art,
-        folder: folderLabel || dirname(f.webkitRelativePath || '')
-      };
-      await idbPutFile(meta, f);
-      const it = localItemFromMeta(meta);
-      it.file = f;
-      addItem(it);
-      added++;
-    } catch (e) { failed++; }
+  if (IMPORT.active) { toast('یک افزودن فایل دیگر در حال اجراست؛ کمی صبر کن'); return; }
+  IMPORT.active = true;
+  IMPORT.cancel = false;
+  let added = 0, skipped = 0, failed = 0, done = 0;
+  const box = $('toasts');
+  let statusEl = null;
+  if (box) {
+    statusEl = document.createElement('div');
+    statusEl.className = 'toast toast--progress';
+    statusEl.innerHTML = '<span class="toast__text"></span><button class="toast__cancel" type="button">لغو</button>';
+    statusEl.querySelector('.toast__cancel').addEventListener('click', () => {
+      IMPORT.cancel = true;
+      const t = statusEl.querySelector('.toast__text');
+      if (t) t.textContent = 'در حال لغو…';
+    });
+    box.appendChild(statusEl);
   }
-  saveStore();
-  render();
+  const setStatus = () => {
+    const t = statusEl && statusEl.querySelector('.toast__text');
+    if (t) t.textContent = 'افزودن ' + fa(done) + ' از ' + fa(list.length) + ' فایل…';
+  };
+  setStatus();
+  if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) {} }
+  const pending = list.slice();
+  const worker = async () => {
+    while (pending.length && !IMPORT.cancel) {
+      const f = pending.shift();
+      const base = fileBase(f.name);
+      const key = 'local:' + base + '|' + f.size + '|' + (f.lastModified || 0);
+      if (MAP.has(key)) { skipped++; done++; setStatus(); continue; }
+      try {
+        const tags = await readId3(f);
+        const dur = await probeDuration(f);
+        const art = tags.art ? await shrinkArt(tags.art) : null;
+        const meta = {
+          id: uid(), key, fileName: f.name, name: tags.title || base,
+          title: tags.title || base, artist: tags.artist || '', album: tags.album || '',
+          size: f.size, lastModified: f.lastModified || 0, addedAt: Date.now(),
+          mime: f.type || '', dur: dur || 0, art,
+          folder: dirname(f.webkitRelativePath || '') || folderLabel || 'فایلهای من'
+        };
+        await idbPutFile(meta, f);
+        const it = localItemFromMeta(meta);
+        it.file = f;
+        addItem(it);
+        added++;
+      } catch (e) { failed++; }
+      done++;
+      setStatus();
+      if (done % 15 === 0) render();
+    }
+  };
+  try {
+    await Promise.all([worker(), worker(), worker()]);
+  } finally {
+    IMPORT.active = false;
+    if (statusEl) statusEl.remove();
+    saveStore();
+    render();
+  }
   const parts = [];
   if (added) parts.push(fa(added) + ' فایل اضافه شد');
   if (skipped) parts.push(fa(skipped) + ' تکراری');
   if (failed) parts.push(fa(failed) + ' خطا');
+  if (IMPORT.cancel) parts.push('لغو شد');
   toast(parts.join(' · ') || 'فایلی اضافه نشد');
 }
 
@@ -416,12 +505,6 @@ async function ensureLocalBlob(it) {
   return blob;
 }
 
-async function deleteLocalItem(it) {
-  if (!it || it.type !== 'local') return;
-  await idbDeleteFile(it.dbKey);
-  if (it._url) { try { URL.revokeObjectURL(it._url); } catch (e) {} it._url = null; }
-  removeFromMap(it.key);
-}
 
 function deviceItemFrom(t) {
   const uri = MEDIA_BASE + '/media/' + t.id;
@@ -436,7 +519,8 @@ function deviceItemFrom(t) {
   };
 }
 
-function addDeviceItems(arr) {
+function addDeviceItems(arr, opts) {
+  opts = opts || {};
   const hidden = new Set(STORE.hidden || []);
   const existing = new Map(LIB.filter(it => it.type === 'device').map(it => [it.key, it]));
   const next = [];
@@ -460,24 +544,40 @@ function addDeviceItems(arr) {
     }
     next.push(it);
   }
-  for (const it of existing.values()) if (!next.includes(it)) removeFromMap(it.key);
+  const nextKeys = new Set(next.map(it => it.key));
+  for (const it of existing.values()) if (!nextKeys.has(it.key)) removeFromMap(it.key);
+  if (opts.persist !== false && Array.isArray(arr) && arr.length) {
+    // اسکن کامل: کلیدهای «پنهان» که دیگر روی گوشی نیستند هم پاک می‌شوند
+    const scanned = new Set((Array.isArray(arr) ? arr : []).filter(t => t && t.id).map(t => 'device:' + MEDIA_BASE + '/media/' + t.id));
+    const keptHidden = (STORE.hidden || []).filter(k => !k.startsWith('device:') || scanned.has(k) || nextKeys.has(k));
+    if (keptHidden.length !== (STORE.hidden || []).length) STORE.hidden = keptHidden;
+  }
   for (const it of next) addItem(it);
-  try {
-    localStorage.setItem(DEVICE_KEY, JSON.stringify((Array.isArray(arr) ? arr : []).slice(0, 8000).map(t => ({
+  if (opts.persist !== false) {
+    const rows = (Array.isArray(arr) ? arr : []).slice(0, 20000).map(t => ({
       id: t.id, title: t.title || '', artist: t.artist || '', album: t.album || '',
       albumId: Number(t.albumId) || 0, duration: Number(t.duration) || 0,
       path: t.path || '', folder: t.folder || '', addedAt: Number(t.addedAt) || 0
-    }))));
-  } catch (e) {}
+    }));
+    // Snapshot lives in IndexedDB: a 20k-track library would otherwise eat the localStorage quota.
+    idbKvPut(DEVICE_CACHE_ID, rows).catch(() => {});
+  }
   saveStore();
-  render();
+  if (opts.rerender !== false) render();
 }
 
-function loadDeviceCache() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(DEVICE_KEY) || '[]');
-    if (Array.isArray(arr) && arr.length) addDeviceItems(arr);
-  } catch (e) {}
+async function loadDeviceCache() {
+  let arr = null;
+  try { arr = await idbKvGet(DEVICE_CACHE_ID); } catch (e) { arr = null; }
+  if (!Array.isArray(arr) || !arr.length) {
+    // One-time migration from the old localStorage cache (frees 1–2 MB of quota).
+    try {
+      const legacy = JSON.parse(localStorage.getItem(DEVICE_KEY) || '[]');
+      if (Array.isArray(legacy) && legacy.length) { arr = legacy; idbKvPut(DEVICE_CACHE_ID, legacy).catch(() => {}); }
+    } catch (e) {}
+    try { localStorage.removeItem(DEVICE_KEY); } catch (e) {}
+  }
+  if (Array.isArray(arr) && arr.length) addDeviceItems(arr, { persist: false, rerender: false });
 }
 
 function scanDeviceLibrary(silent) {
@@ -504,7 +604,7 @@ function scanDeviceLibrary(silent) {
 /* ----------------------------------------------------------------- utils --- */
 function itemSub(it) {
   if (!it) return '';
-  if (it.type === 'device') return it.artist ? '🎧 ' + it.artist : '🎧 آهنگ گوشی';
+  if (it.type === 'device') return it.artist || 'آهنگ گوشی';
   if (it.type === 'imported') return 'فایل باز‌شده از سیستم';
   return it.artist || 'فایل شما';
 }
@@ -523,7 +623,6 @@ function albumKeyOf(it) { return encodeURIComponent((it.album || 'بدون آل�
 function albumNameOf(key) {
   try { const [a] = decodeURIComponent(key).split('|'); return a || 'بدون آلبوم'; } catch (e) { return 'بدون آلبوم'; }
 }
-function artistNameOf(key) { try { return decodeURIComponent(key) || 'بدون خواننده'; } catch (e) { return 'بدون خواننده'; } }
 function playlistMosaic(pl) {
   const arts = (pl.keys || []).map(k => artOf(MAP.get(k))).filter(Boolean).slice(0, 4);
   if (!arts.length) return `<span class="art-fallback">${icon('playlist')}</span>`;

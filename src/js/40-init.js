@@ -2,16 +2,17 @@
    Nova Player 2.0 — actions, native bridge, boot
    ============================================================================ */
 
+function focusMain() {
+  const view = $('view');
+  if (!view) return;
+  if (!view.hasAttribute('tabindex')) view.setAttribute('tabindex', '-1');
+  view.focus({ preventScroll: false });
+  view.scrollIntoView({ block: 'start' });
+}
 function goBack() {
   if (history.length > 1) history.back();
   else navigate('home', true);
 }
-function playContext(shuffle) {
-  if (!UI.contextKeys.length) { toast('چیزی برای پخش نیست'); return; }
-  const list = shuffle ? shuffleArray(UI.contextKeys) : UI.contextKeys.slice();
-  PLAYER.playKeys(list, list[0], UI.contextLabel || 'کتابخانه');
-}
-
 function bulkAction(action) {
   const keys = [...UI.selection].filter(k => MAP.has(k));
   if (!keys.length) return;
@@ -217,6 +218,9 @@ async function doAction(action, el) {
       break;
     }
     case 'playlist-menu': { const pl = STORE.playlists.find(p => p.id === el.dataset.pl); playlistMenu(pl); break; }
+    case 'search-more': UI.searchMore = true; render(); break;
+    case 'clear-recent-searches': STORE.ui.recentSearches = []; saveStore(); render(); toast('جستجوهای اخیر پاک شد'); break;
+    case 'focus-main': focusMain(); break;
     case 'mute': toggleMute(); break;
     default: break;
   }
@@ -265,6 +269,8 @@ function setupGlobalEvents() {
     if (eq) { e.preventDefault(); setEQPreset(eq.dataset.eq); return; }
     const viz = e.target.closest('[data-viz]');
     if (viz) { e.preventDefault(); UI.vizPreset = viz.dataset.viz; if (route.name === 'visuals') render(); return; }
+    const forget = e.target.closest('[data-search-forget]');
+    if (forget) { e.preventDefault(); const q = forget.dataset.searchForget; STORE.ui.recentSearches = STORE.ui.recentSearches.filter(x => x !== q); saveStore(); render(); return; }
     const chip = e.target.closest('[data-search-chip]');
     if (chip) { e.preventDefault(); const q = chip.dataset.searchChip; if (q) { const r = STORE.ui.recentSearches.filter(x => x !== q); r.unshift(q); STORE.ui.recentSearches = r.slice(0, 8); saveStore(); } navigate(q ? 'search?q=' + encodeURIComponent(q) : 'search'); return; }
     const lyric = e.target.closest('[data-lyric]');
@@ -474,13 +480,14 @@ function registerServiceWorker() {
 
 async function boot() {
   applyTheme();
+  loadVizTokens();
   setupMediaEvents();
   setupMediaSession();
   setupPlayer();
   setupDialogs();
   setupGlobalEvents();
   setupNativeBridge();
-  loadDeviceCache();
+  await loadDeviceCache();
   await loadLocalLibrary();
   restoreSession();
   applyVolume();
