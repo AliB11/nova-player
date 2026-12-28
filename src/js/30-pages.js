@@ -15,12 +15,29 @@ function libraryStats() {
     missing: allMissingKeys()
   };
 }
-function addFilesBtn(primary) {
-  return `<button class="btn ${primary ? 'btn--primary' : 'btn--secondary'}" type="button" data-action="add-files">${icon('plus')}افزودن فایل</button>`;
+function addFilesBtn(primary, compact) {
+  const label = compact ? '<span class="btn__label">افزودن فایل</span>' : 'افزودن فایل';
+  return `<button class="btn ${primary ? 'btn--primary' : 'btn--secondary'}${compact ? ' btn--quiet' : ''}" type="button" data-action="add-files" aria-label="افزودن فایل"${compact ? ' title="افزودن فایل"' : ''}>${icon('plus')}${label}</button>`;
 }
-function scanBtn() {
+function scanBtn(compact) {
   if (!hasBridge('getAudioLibrary') && !hasBridge('requestLibraryRefresh')) return '';
-  return `<button class="btn btn--secondary" type="button" data-action="scan-device">${icon('scan')}اسکن گوشی</button>`;
+  const label = compact ? '<span class="btn__label">اسکن گوشی</span>' : 'اسکن گوشی';
+  return `<button class="btn btn--secondary${compact ? ' btn--quiet' : ''}" type="button" data-action="scan-device" aria-label="اسکن گوشی"${compact ? ' title="اسکن گوشی"' : ''}>${icon('scan')}${label}</button>`;
+}
+function backLink(label) {
+  return `<button class="back-link" type="button" data-action="back">${icon('chevron')}<span>${esc(label || 'بازگشت')}</span></button>`;
+}
+function heroBlock({ eyebrow, title, meta, art, actions = '', round = false, back = 'بازگشت' }) {
+  return `${backLink(back)}
+    <div class="hero">
+      <div class="hero__art${round ? ' artist-art' : ''}">${art}</div>
+      <div class="hero__body">
+        <div class="hero__eyebrow">${esc(eyebrow)}</div>
+        <h1>${esc(title)}</h1>
+        <div class="hero__meta">${meta || ''}</div>
+      </div>
+      ${actions ? `<div class="hero__actions">${actions}</div>` : ''}
+    </div>`;
 }
 function songsList(items) {
   if (!items.length) return '';
@@ -67,36 +84,48 @@ function playContext(shuffle) {
 
 /* ------------------------------------------------------------------ home --- */
 function pageHome() {
-  const { all } = libraryStats();
+  const { all, local, device } = libraryStats();
   const allSorted = sortItems(all);
   extendContext(allSorted.map(i => i.key), 'کتابخانه');
   const current = PLAYER.item();
   const recent = all.slice().sort((a, b) => ((STORE.stats[b.key] || {}).last || 0) - ((STORE.stats[a.key] || {}).last || 0));
   const recentItems = (recent.some(i => (STORE.stats[i.key] || {}).last) ? recent : allSorted)
-    .filter(i => !current || i.key !== current.key).slice(0, 6);
-  const favs = all.filter(i => STORE.favorites.includes(i.key)).slice(0, 6);
-  const added = all.filter(i => Number(i.addedAt) > 0).sort((a, b) => (Number(b.addedAt) || 0) - (Number(a.addedAt) || 0)).slice(0, 5);
+    .filter(i => !current || i.key !== current.key).slice(0, 8);
+  const favs = all.filter(i => STORE.favorites.includes(i.key)).slice(0, 8);
+  const added = all.filter(i => Number(i.addedAt) > 0).sort((a, b) => (Number(b.addedAt) || 0) - (Number(a.addedAt) || 0)).slice(0, 8);
   const subtitle = all.length ? `${fa(all.length)} آهنگ · ${fa(local.length)} فایل محلی${device.length ? ' · ' + fa(device.length) + ' آهنگ گوشی' : ''}` : 'هنوز آهنگی اضافه نشده';
-  const actions = `${addFilesBtn(false)}${scanBtn()}<button class="btn btn--primary" type="button" data-action="play-context" ${all.length ? '' : 'disabled'}>${icon('play', 'icon--solid')}پخش کتابخانه</button>`;
-  let html = pageHead('خانه', subtitle, actions);
   if (!all.length) {
-    html += `<div class="surface">${emptyHTML('کتابخانه هنوز خالی است', 'فایل‌های صوتی را اضافه کن یا کتابخانه گوشی را اسکن کن. فایل‌های وب در حافظه اپ می‌مانند.', `${addFilesBtn(true)}${scanBtn()}<button class="btn btn--secondary" type="button" data-action="add-folder">افزودن پوشه</button>`)}</div>`;
-    return html;
+    return pageHead('خانه', subtitle) + `<div class="surface">${emptyHTML('کتابخانه هنوز خالی است', 'فایل‌های صوتی را اضافه کن یا کتابخانه گوشی را اسکن کن. فایل‌های وب در حافظه اپ می‌مانند.', `${addFilesBtn(true)}<button class="btn btn--secondary" type="button" data-action="add-folder">افزودن پوشه</button>${scanBtn()}`)}</div>`;
   }
+  const actions = `${addFilesBtn(false)}${scanBtn()}<button class="btn btn--primary" type="button" data-action="play-context">${icon('play', 'icon--solid')}پخش کتابخانه</button>`;
+  let html = pageHead('خانه', subtitle, actions);
   if (current) {
-    html += `<section class="section"><div class="section-head"><h2>ادامه</h2><button class="section-head__action" type="button" data-action="now">صفحه پخش ›</button></div>${songsList([current])}</section>`;
+    const playing = PLAYER.playing;
+    html += `<section class="section section--first"><div class="continue-card" data-row="${esc(current.key)}" tabindex="0" role="group" aria-label="ادامهٔ ${esc(current.name)}">
+      <div class="continue-card__art">${artHTML(current, 'cover')}</div>
+      <div class="continue-card__body">
+        <div class="continue-card__eyebrow">${playing ? 'در حال پخش' : 'ادامهٔ پخش'}</div>
+        <div class="continue-card__title">${esc(current.name)}</div>
+        <div class="continue-card__meta">${esc(current.artist || '')}${current.album ? ' · ' + esc(current.album) : ''}</div>
+        <div class="continue-card__bar" aria-hidden="true"><span id="homeProgress"></span></div>
+      </div>
+      <div class="continue-card__actions">
+        <button class="btn btn--primary" type="button" data-action="now">${icon('play', 'icon--solid')}صفحه پخش</button>
+        <button class="icon-btn" type="button" data-menu="${esc(current.key)}" aria-label="گزینه‌های ${esc(current.name)}">${icon('more')}</button>
+      </div>
+    </div></section>`;
   }
   if (recentItems.length) {
-    html += `<section class="section"><div class="section-head"><h2>اخیراً پخش‌شده</h2><button class="section-head__action" type="button" data-action="show-recent">همه ›</button></div>${songsList(recentItems)}</section>`;
+    html += `<section class="section"><div class="section-head"><div class="section-head__title"><h2>اخیراً پخش‌شده</h2></div><button class="section-head__action" type="button" data-action="show-recent">همه ›</button></div><div class="shelf">${recentItems.map(trackCard).join('')}</div></section>`;
   }
   if (added.length) {
-    html += `<section class="section"><div class="section-head"><h2>تازه افزوده‌شده</h2><button class="section-head__action" type="button" data-action="show-added">همه تازه‌ها ›</button></div>${songsList(added)}</section>`;
+    html += `<section class="section"><div class="section-head"><div class="section-head__title"><h2>تازه افزوده‌شده</h2></div><button class="section-head__action" type="button" data-action="show-added">همه تازه‌ها ›</button></div><div class="shelf">${added.map(trackCard).join('')}</div></section>`;
   }
   if (favs.length) {
-    html += `<section class="section"><div class="section-head"><h2>علاقه‌مندی‌ها</h2><a class="section-head__action" href="#/library/favorites">همه ›</a></div>${songsList(favs)}</section>`;
+    html += `<section class="section"><div class="section-head"><div class="section-head__title"><h2>علاقه‌مندی‌ها</h2></div><a class="section-head__action" href="#/library/favorites">همه ›</a></div><div class="shelf">${favs.map(trackCard).join('')}</div></section>`;
   }
   if (STORE.playlists.length) {
-    html += `<section class="section"><div class="section-head"><h2>پلی‌لیست‌ها</h2><a class="section-head__action" href="#/playlists">مدیریت ›</a></div><div class="card-grid">${STORE.playlists.slice(0, 6).map(playlistCard).join('')}</div></section>`;
+    html += `<section class="section"><div class="section-head"><div class="section-head__title"><h2>پلی‌لیست‌ها</h2></div><a class="section-head__action" href="#/playlists">مدیریت ›</a></div><div class="shelf shelf--cards">${STORE.playlists.slice(0, 8).map(playlistCard).join('')}</div></section>`;
   }
   if (hasBridge() && (!hasBridge('hasAudioPermission') || !AndroidBridge.hasAudioPermission())) {
     html += `<section class="section"><div class="callout callout--warning">${icon('alert')}<span>برای دیدن آهنگ‌های گوشی، دسترسی صدا لازم است.</span></div><div class="inline" style="margin-block-start:var(--space-2)"><button class="btn btn--primary" type="button" data-action="permission">اجازه می‌دهم</button><button class="btn btn--secondary" type="button" data-action="app-settings">تنظیمات اندروید</button></div></section>`;
@@ -137,22 +166,33 @@ function pageLibrary(tab) {
   const counts = libraryStats();
   const favCount = base.filter(i => STORE.favorites.includes(i.key)).length;
   extendContext(all.map(i => i.key), tab === 'favorites' ? 'علاقه‌مندی‌ها' : 'کتابخانه');
-  const actions = `<button class="btn btn--primary" type="button" data-action="play-context" ${all.length ? '' : 'disabled'}>${icon('play', 'icon--solid')}پخش</button><button class="btn btn--secondary" type="button" data-action="shuffle-context" ${all.length ? '' : 'disabled'}>${icon('shuffle')}تصادفی</button>${addFilesBtn(false)}${scanBtn()}<button class="btn btn--secondary" type="button" data-action="select-mode">${icon('check')}${UI.selectMode ? 'پایان انتخاب' : 'انتخاب'}</button>`;
+  const actions = `<button class="btn btn--primary" type="button" data-action="play-context" ${all.length ? '' : 'disabled'}>${icon('play', 'icon--solid')}پخش</button><button class="btn btn--secondary" type="button" data-action="shuffle-context" ${all.length ? '' : 'disabled'}>${icon('shuffle')}تصادفی</button>`;
   let html = pageHead('کتابخانه', tab === 'favorites' ? `${fa(all.length)} آهنگ مورد علاقه` : `${fa(all.length)} آهنگ · ${fa(counts.playlists.length)} پلی‌لیست`, actions);
   html += `<div class="tabs" role="tablist" aria-label="نمای کتابخانه">
     ${[['songs', 'آهنگ‌ها'], ['favorites', 'علاقه‌مندی‌ها'], ['albums', 'آلبوم‌ها'], ['artists', 'خواننده‌ها'], ['folders', 'پوشه‌ها']].map(([k, n]) => {
       const c = k === 'songs' ? base.length : k === 'favorites' ? favCount : k === 'albums' ? new Set(base.map(i => albumKeyOf(i))).size : k === 'artists' ? new Set(base.map(i => i.artist || 'بدون خواننده')).size : new Set(base.map(i => i.folder || 'فایل‌های من')).size;
       return `<a class="tab ${tab === k ? 'is-active' : ''}" role="tab" aria-selected="${tab === k ? 'true' : 'false'}" href="#/library/${k}">${n}<span class="tab__count">${fa(c)}</span></a>`;
     }).join('')}</div>`;
-  html += `<div class="toolbar"><label class="search-field" style="flex:1 1 240px;max-width:420px">${icon('search')}<input id="libSearch" type="search" placeholder="جستجو در کتابخانه…" aria-label="جستجو در کتابخانه"></label><div class="toolbar__spacer"></div>
-    <select class="select" id="sortSel" aria-label="مرتب‌سازی" style="max-width:210px">
-      ${[['title', 'نام'], ['artist', 'خواننده'], ['album', 'آلبوم'], ['folder', 'پوشه'], ['added', 'زمان افزودن'], ['recent', 'آخرین پخش'], ['plays', 'تعداد پخش'], ['duration', 'مدت']].map(([v, n]) => `<option value="${v}" ${STORE.ui.sort === v ? 'selected' : ''}>${n}</option>`).join('')}
-    </select><button class="icon-btn" type="button" data-action="sort-dir" aria-label="${STORE.ui.sortDir === -1 ? 'نزولی' : 'صعودی'}" title="${STORE.ui.sortDir === -1 ? 'نزولی' : 'صعودی'}"><span style="display:inline-flex;transform:rotate(${STORE.ui.sortDir === -1 ? '90' : '-90'}deg)">${icon('chevron')}</span></button></div>`;
+  const dirLabel = STORE.ui.sortDir === -1 ? 'نزولی' : 'صعودی';
+  const selectLabel = UI.selectMode ? 'پایان انتخاب' : 'انتخاب';
+  html += `<div class="lib-controls">
+    <label class="search-field">${icon('search')}<input id="libSearch" type="search" placeholder="جستجو در کتابخانه…" aria-label="جستجو در کتابخانه"></label>
+    <div class="lib-controls__group">
+      <label class="select-field"><span class="select-field__label">مرتب‌سازی</span>
+        <select class="select" id="sortSel" aria-label="مرتب‌سازی">
+          ${[['title', 'نام'], ['artist', 'خواننده'], ['album', 'آلبوم'], ['folder', 'پوشه'], ['added', 'زمان افزودن'], ['recent', 'آخرین پخش'], ['plays', 'تعداد پخش'], ['duration', 'مدت']].map(([v, n]) => `<option value="${v}" ${STORE.ui.sort === v ? 'selected' : ''}>${n}</option>`).join('')}
+        </select>${icon('chevron')}
+      </label>
+      <button class="icon-btn icon-btn--control" type="button" data-action="sort-dir" aria-label="${dirLabel}" title="${dirLabel}"><span class="icon-btn__rot" style="transform:rotate(${STORE.ui.sortDir === -1 ? '90' : '-90'}deg)">${icon('chevron')}</span></button>
+      <button class="btn btn--secondary btn--quiet${UI.selectMode ? ' is-active' : ''}" type="button" data-action="select-mode" aria-label="${selectLabel}" title="${selectLabel}">${icon('check')}<span class="btn__label">${selectLabel}</span></button>
+      ${addFilesBtn(false, true)}${scanBtn(true)}
+    </div>
+  </div>`;
   html += selectionBar();
   if (!all.length) {
     const empty = tab === 'favorites'
       ? emptyHTML('هنوز آهنگی را دوست نداشته‌ای', 'از منوی هر آهنگ گزینهٔ «افزودن به علاقه‌مندی‌ها» را بزن یا قلب صفحهٔ پخش را لمس کن.', `<a class="btn btn--secondary" href="#/library/songs">همه آهنگ‌ها</a>`)
-      : emptyHTML('کتابخانه خالی است', 'فایل‌ها را اضافه کن یا کتابخانه گوشی را اسکن کن.', `${addFilesBtn(true)}${scanBtn()}`);
+      : emptyHTML('کتابخانه خالی است', 'فایل‌ها را اضافه کن یا کتابخانه گوشی را اسکن کن.', `${addFilesBtn(true)}<button class="btn btn--secondary" type="button" data-action="add-folder">افزودن پوشه</button>${scanBtn()}`);
     html += `<div class="surface">${empty}</div>`;
     UI.after = () => {
       const s = $('libSearch'); if (s) s.addEventListener('keydown', e => { if (e.key === 'Enter' && s.value.trim()) navigate('search?q=' + encodeURIComponent(s.value.trim())); });
@@ -208,9 +248,11 @@ function pageAlbum(key) {
   const sorted = sortItems(items);
   extendContext(sorted.map(i => i.key), first.album || 'آلبوم');
   const actions = `<button class="btn btn--primary" type="button" data-action="play-context">${icon('play', 'icon--solid')}پخش</button><button class="btn btn--secondary" type="button" data-action="shuffle-context">${icon('shuffle')}تصادفی</button>`;
-  return `<button class="btn btn--secondary" type="button" data-action="back" style="margin-block-end:var(--space-4)">${icon('chevron')}بازگشت</button>
-    <div class="hero"><div class="hero__art">${artHTML(first, 'cover')}</div><div><div class="hero__eyebrow">آلبوم</div><h1>${esc(first.album || 'بدون آلبوم')}</h1><div class="hero__meta">${esc(first.artist || 'بدون خواننده')} · ${fa(sorted.length)} آهنگ</div><div class="hero__actions">${actions}</div></div></div>
-    ${songsList(sorted)}`;
+  return heroBlock({
+    eyebrow: 'آلبوم', title: first.album || 'بدون آلبوم',
+    meta: `${esc(first.artist || 'بدون خواننده')} · ${fa(sorted.length)} آهنگ`,
+    art: artHTML(first, 'cover'), actions
+  }) + songsList(sorted);
 }
 function pageArtist(key) {
   const artist = key;
@@ -218,18 +260,24 @@ function pageArtist(key) {
   if (!items.length) return pageHead('خواننده', '') + `<div class="surface">${emptyHTML('خواننده پیدا نشد', 'شاید آهنگ‌های آن حذف شده‌اند.', `<a class="btn btn--secondary" href="#/library/artists">بازگشت</a>`)}</div>`;
   const sorted = sortItems(items);
   extendContext(sorted.map(i => i.key), artist || 'خواننده');
-  return `<button class="btn btn--secondary" type="button" data-action="back" style="margin-block-end:var(--space-4)">${icon('chevron')}بازگشت</button>
-    <div class="hero"><div class="hero__art artist-art">${artHTML(sorted[0], 'cover')}</div><div><div class="hero__eyebrow">خواننده</div><h1>${esc(artist || 'بدون خواننده')}</h1><div class="hero__meta">${fa(sorted.length)} آهنگ</div><div class="hero__actions"><button class="btn btn--primary" type="button" data-action="play-context">${icon('play', 'icon--solid')}پخش</button><button class="btn btn--secondary" type="button" data-action="shuffle-context">${icon('shuffle')}تصادفی</button></div></div></div>
-    ${songsList(sorted)}`;
+  return heroBlock({
+    eyebrow: 'خواننده', title: artist || 'بدون خواننده',
+    meta: `${fa(sorted.length)} آهنگ`,
+    art: artHTML(sorted[0], 'cover'), round: true,
+    actions: `<button class="btn btn--primary" type="button" data-action="play-context">${icon('play', 'icon--solid')}پخش</button><button class="btn btn--secondary" type="button" data-action="shuffle-context">${icon('shuffle')}تصادفی</button>`
+  }) + songsList(sorted);
 }
 function pageFolder(path) {
   const items = libraryItems().filter(it => (it.folder || 'فایل‌های من') === path);
   if (!items.length) return pageHead('پوشه', '') + `<div class="surface">${emptyHTML('پوشه خالی است', 'آهنگی در این پوشه نیست.', `<a class="btn btn--secondary" href="#/library/folders">بازگشت</a>`)}</div>`;
   const sorted = sortItems(items);
   extendContext(sorted.map(i => i.key), path);
-  return `<button class="btn btn--secondary" type="button" data-action="back" style="margin-block-end:var(--space-4)">${icon('chevron')}بازگشت</button>
-    <div class="hero"><div class="hero__art">${icon('folder')}</div><div><div class="hero__eyebrow">پوشه</div><h1>${esc(path)}</h1><div class="hero__meta">${fa(sorted.length)} آهنگ</div><div class="hero__actions"><button class="btn btn--primary" type="button" data-action="play-context">${icon('play', 'icon--solid')}پخش</button><button class="btn btn--secondary" type="button" data-action="shuffle-context">${icon('shuffle')}تصادفی</button></div></div></div>
-    ${songsList(sorted)}`;
+  return heroBlock({
+    eyebrow: 'پوشه', title: path,
+    meta: `${fa(sorted.length)} آهنگ`,
+    art: icon('folder'),
+    actions: `<button class="btn btn--primary" type="button" data-action="play-context">${icon('play', 'icon--solid')}پخش</button><button class="btn btn--secondary" type="button" data-action="shuffle-context">${icon('shuffle')}تصادفی</button>`
+  }) + songsList(sorted);
 }
 
 /* ------------------------------------------------------------- playlists --- */
@@ -247,8 +295,11 @@ function pagePlaylist(id) {
   const missing = missingPlaylistKeys(pl);
   extendContext(items.map(i => i.key), pl.name);
   const actions = `<button class="btn btn--primary" type="button" data-action="play-context" ${items.length ? '' : 'disabled'}>${icon('play', 'icon--solid')}پخش</button><button class="btn btn--secondary" type="button" data-action="shuffle-context" ${items.length ? '' : 'disabled'}>${icon('shuffle')}تصادفی</button><button class="btn btn--secondary" type="button" data-action="add-songs" data-pl="${esc(pl.id)}">${icon('plus')}افزودن آهنگ</button><button class="btn btn--secondary" type="button" data-action="edit-playlist" data-pl="${esc(pl.id)}">${icon('edit')}ویرایش</button><button class="icon-btn" type="button" data-action="playlist-menu" data-pl="${esc(pl.id)}" aria-label="گزینه‌های پلی‌لیست">${icon('more')}</button>`;
-  let html = `<button class="btn btn--secondary" type="button" data-action="back" style="margin-block-end:var(--space-4)">${icon('chevron')}همه پلی‌لیست‌ها</button>
-    <div class="hero"><div class="hero__art">${playlistMosaic(pl)}</div><div><div class="hero__eyebrow">پلی‌لیست</div><h1>${esc(pl.name)}</h1><div class="hero__meta">${fa(pl.keys.length)} آهنگ${missing.length ? ' · ' + fa(missing.length) + ' در دسترس نیست' : ''} · ${fmt(playlistDur(pl))}</div><div class="hero__actions">${actions}</div></div></div>`;
+  let html = heroBlock({
+    eyebrow: 'پلی‌لیست', title: pl.name,
+    meta: `${fa(pl.keys.length)} آهنگ${missing.length ? ' · ' + fa(missing.length) + ' در دسترس نیست' : ''} · ${fmt(playlistDur(pl))}`,
+    art: playlistMosaic(pl), actions, back: 'همه پلی‌لیست‌ها'
+  });
   if (missing.length) {
     html += `<div class="callout callout--warning" style="margin-block-end:var(--space-3)">${icon('alert')}<span>${fa(missing.length)} آهنگ از حافظه پاک یا جابه‌جا شده‌اند. می‌توانی آن‌ها را از پلی‌لیست حذف کنی.</span><button class="btn btn--danger" type="button" data-action="repair-missing" data-pl="${esc(pl.id)}">حذف گمشده‌ها</button></div>`;
   }
@@ -352,7 +403,7 @@ function pageSearch(q) {
   const query = q.trim();
   const actions = '';
   let html = pageHead('جستجو', 'در آهنگ‌ها، آلبوم‌ها، خواننده‌ها و پلی‌لیست‌ها', actions);
-  html += `<form class="search-field" data-search-form style="max-width:640px;margin-block-end:var(--space-5)">${icon('search')}<input id="searchInput" type="search" value="${esc(query)}" placeholder="نام آهنگ، خواننده یا آلبوم…" aria-label="جستجو"></form>`;
+  html += `<form class="search-field search-form" data-search-form>${icon('search')}<input id="searchInput" type="search" value="${esc(query)}" placeholder="نام آهنگ، خواننده یا آلبوم…" aria-label="جستجو"></form>`;
   if (UI.searchQuery !== query) { UI.searchQuery = query; UI.searchMore = false; }
   if (!query) {
     if (STORE.ui.recentSearches.length) {
@@ -377,10 +428,10 @@ function pageSearch(q) {
   const songLimit = UI.searchMore ? songs.length : 60;
   const albumLimit = UI.searchMore ? albums.length : 12;
   const artistLimit = UI.searchMore ? artists.length : 20;
-  if (songs.length) html += `<section><div class="section-head"><h2>آهنگ‌ها</h2><span class="meta muted">${fa(songs.length)}</span></div>${songsList(songs.slice(0, songLimit))}${moreRow(songs.length, songLimit, 'آهنگ')}</section>`;
-  if (albums.length) html += `<section><div class="section-head"><h2>آلبوم‌ها</h2><span class="meta muted">${fa(albums.length)}</span></div><div class="card-grid">${albums.slice(0, albumLimit).map(g => albumCard(g[0], { count: g.length })).join('')}</div>${moreRow(albums.length, albumLimit, 'آلبوم')}</section>`;
-  if (artists.length) html += `<section><div class="section-head"><h2>خواننده‌ها</h2><span class="meta muted">${fa(artists.length)}</span></div><div class="inline">${artists.slice(0, artistLimit).map(a => `<a class="chip chip--accent" href="#/artist/${encodeURIComponent(a)}">${esc(a)}</a>`).join('')}</div>${moreRow(artists.length, artistLimit, 'خواننده')}</section>`;
-  if (pls.length) html += `<section><div class="section-head"><h2>پلی‌لیست‌ها</h2></div><div class="card-grid">${pls.map(playlistCard).join('')}</div></section>`;
+  if (songs.length) html += `<section><div class="section-head"><div class="section-head__title"><h2>آهنگ‌ها</h2><span class="section-head__count">${fa(songs.length)}</span></div></div>${songsList(songs.slice(0, songLimit))}${moreRow(songs.length, songLimit, 'آهنگ')}</section>`;
+  if (albums.length) html += `<section><div class="section-head"><div class="section-head__title"><h2>آلبوم‌ها</h2><span class="section-head__count">${fa(albums.length)}</span></div></div><div class="card-grid">${albums.slice(0, albumLimit).map(g => albumCard(g[0], { count: g.length })).join('')}</div>${moreRow(albums.length, albumLimit, 'آلبوم')}</section>`;
+  if (artists.length) html += `<section><div class="section-head"><div class="section-head__title"><h2>خواننده‌ها</h2><span class="section-head__count">${fa(artists.length)}</span></div></div><div class="inline">${artists.slice(0, artistLimit).map(a => `<a class="chip chip--accent" href="#/artist/${encodeURIComponent(a)}">${esc(a)}</a>`).join('')}</div>${moreRow(artists.length, artistLimit, 'خواننده')}</section>`;
+  if (pls.length) html += `<section><div class="section-head"><div class="section-head__title"><h2>پلی‌لیست‌ها</h2><span class="section-head__count">${fa(pls.length)}</span></div></div><div class="card-grid">${pls.map(playlistCard).join('')}</div></section>`;
   html += `</div>`;
   return html;
 }
@@ -390,31 +441,33 @@ function pageNow() {
   const it = PLAYER.item();
   if (!it) return pageHead('در حال پخش', '') + `<div class="surface">${emptyHTML('چیزی در حال پخش نیست', 'از کتابخانه یا پلی‌لیست یک آهنگ انتخاب کن.', `<a class="btn btn--primary" href="#/library/songs">رفتن به کتابخانه</a>`)}</div>`;
   const fav = STORE.favorites.includes(it.key);
-  const html = `<div class="inline inline--between" style="margin-block-end:var(--space-5)">
+  const html = `<div class="inline inline--between now-nav">
       <button class="icon-btn" type="button" data-action="back" aria-label="بازگشت">${icon('chevron')}</button>
       <span class="chip">پخش از: ${esc(PLAYER.context || 'کتابخانه')}</span>
       <button class="icon-btn" type="button" data-menu="${esc(it.key)}" aria-label="گزینه‌ها">${icon('more')}</button>
     </div>
     <div class="now-playing">
       <div class="now-playing__art">${artHTML(it, 'cover')}</div>
-      <div><h1 class="now-playing__title">${esc(it.name)}</h1><div class="now-playing__meta">${esc(it.artist || '')}${it.album ? ' · ' + esc(it.album) : ''}</div></div>
-      <div class="now-playing__seek">
-        <input class="seek" id="npSeek" type="range" min="0" max="1000" step="1" value="0" aria-label="موقعیت پخش">
-        <div class="now-playing__times"><span class="machine" id="npCur">۰:۰۰</span><span class="machine" id="npDur">۰:۰۰</span></div>
-      </div>
-      <div class="player__controls">
-        <button class="transport-btn" id="npShuffle" type="button" aria-label="پخش تصادفی">${icon('shuffle')}</button>
-        <button class="transport-btn" id="npPrev" type="button" aria-label="قبلی">${icon('prev', 'icon--solid')}</button>
-        <button class="play-btn" id="npPlay" type="button" aria-label="پخش">${icon('play', 'icon--solid')}</button>
-        <button class="transport-btn" id="npNext" type="button" aria-label="بعدی">${icon('next', 'icon--solid')}</button>
-        <button class="transport-btn" id="npRepeat" type="button" aria-label="تکرار">${icon('repeat')}</button>
-      </div>
-      <canvas class="mini-viz" id="miniViz" aria-hidden="true"></canvas>
-      <div class="now-playing__tools">
-        <button class="icon-btn ${fav ? 'is-favorite' : ''}" id="npFav" type="button" aria-label="علاقه‌مندی">${icon('heart')}</button>
-        <button class="icon-btn" type="button" data-action="queue" aria-label="صف">${icon('queue')}</button>
-        <button class="icon-btn" type="button" data-action="lyrics" aria-label="متن ترانه">${icon('lyrics')}</button>
-        <button class="icon-btn" type="button" data-action="visuals" aria-label="تماشا">${icon('visuals')}</button>
+      <div class="now-playing__panel">
+        <div class="now-playing__head"><h1 class="now-playing__title">${esc(it.name)}</h1><div class="now-playing__meta">${esc(it.artist || '')}${it.album ? ' · ' + esc(it.album) : ''}</div></div>
+        <div class="now-playing__seek">
+          <input class="seek" id="npSeek" type="range" min="0" max="1000" step="1" value="0" aria-label="موقعیت پخش">
+          <div class="now-playing__times"><span class="machine" id="npCur">۰:۰۰</span><span class="machine" id="npDur">۰:۰۰</span></div>
+        </div>
+        <div class="player__controls">
+          <button class="transport-btn" id="npShuffle" type="button" aria-label="پخش تصادفی">${icon('shuffle')}</button>
+          <button class="transport-btn" id="npPrev" type="button" aria-label="قبلی">${icon('prev', 'icon--solid')}</button>
+          <button class="play-btn" id="npPlay" type="button" aria-label="پخش">${icon('play', 'icon--solid')}</button>
+          <button class="transport-btn" id="npNext" type="button" aria-label="بعدی">${icon('next', 'icon--solid')}</button>
+          <button class="transport-btn" id="npRepeat" type="button" aria-label="تکرار">${icon('repeat')}</button>
+        </div>
+        <canvas class="mini-viz" id="miniViz" aria-hidden="true"></canvas>
+        <div class="now-playing__tools">
+          <button class="icon-btn ${fav ? 'is-favorite' : ''}" id="npFav" type="button" aria-label="علاقه‌مندی">${icon('heart')}</button>
+          <button class="icon-btn" type="button" data-action="queue" aria-label="صف">${icon('queue')}</button>
+          <button class="icon-btn" type="button" data-action="lyrics" aria-label="متن ترانه">${icon('lyrics')}</button>
+          <button class="icon-btn" type="button" data-action="visuals" aria-label="تماشا">${icon('visuals')}</button>
+        </div>
       </div>
     </div>`;
   UI.after = () => {
@@ -444,14 +497,14 @@ function pageQueue() {
   const current = PLAYER.queue[PLAYER.qIndex];
   const up = PLAYER.queue.slice(PLAYER.qIndex + 1);
   let html = pageHead('صف پخش', `پخش از «${PLAYER.context || 'کتابخانه'}» · ${fa(PLAYER.queue.length)} آهنگ`, `<button class="btn btn--secondary" type="button" data-action="save-queue">${icon('playlist')}ذخیره به‌عنوان پلی‌لیست</button><button class="btn btn--danger" type="button" data-action="clear-queue">پاک کردن صف</button>`);
-  html += `<div class="queue-stack"><section class="section" style="margin-block-start:0"><div class="section-head"><h2>در حال پخش</h2></div><div class="list">${current ? `<div class="queue-row is-current"><span class="queue-row__index">${icon('volume')}</span><span class="queue-row__body"><span class="queue-row__title">${esc(MAP.get(current)?.name || '—')}</span><span class="queue-row__meta">${esc(MAP.get(current)?.artist || '')}</span></span><span class="queue-row__index machine">${fmt(itemContentDur(MAP.get(current)))}</span></div>` : ''}</div></section>`;
+  html += `<div class="queue-stack"><section class="section section--first"><div class="section-head"><div class="section-head__title"><h2>در حال پخش</h2></div></div><div class="list">${current ? `<div class="queue-row is-current"><span class="queue-row__index queue-row__index--icon">${icon('volume')}</span><span class="queue-row__body"><span class="queue-row__title">${esc(MAP.get(current)?.name || '—')}</span><span class="queue-row__meta">${esc(MAP.get(current)?.artist || '')}</span></span><span class="queue-row__index machine">${fmt(itemContentDur(MAP.get(current)))}</span></div>` : ''}</div></section>`;
   if (up.length) {
-    html += `<section class="section"><div class="section-head"><h2>بعدی</h2><span class="meta muted">${fa(up.length)} آهنگ</span></div><div class="list" id="queueList">${up.map((k, n) => {
+    html += `<section class="section"><div class="section-head"><div class="section-head__title"><h2>بعدی</h2><span class="section-head__count">${fa(up.length)} آهنگ</span></div></div><div class="list" id="queueList">${up.map((k, n) => {
       const it = MAP.get(k);
       return `<div class="queue-row" data-qindex="${PLAYER.qIndex + 1 + n}" draggable="true">
         <span class="drag-handle">${icon('drag')}</span>
         <span class="queue-row__body"><span class="queue-row__title">${esc(it.name)}</span><span class="queue-row__meta">${esc(it.artist || '')}</span></span>
-        <span class="inline"><button class="icon-btn" type="button" data-action="queue-move" data-index="${PLAYER.qIndex + 1 + n}" data-dir="-1" aria-label="بالا" ${n === 0 ? 'disabled' : ''}>${icon('chevron')}</button><button class="icon-btn" type="button" data-action="queue-move" data-index="${PLAYER.qIndex + 1 + n}" data-dir="1" aria-label="پایین" style="transform:rotate(180deg)" ${n === up.length - 1 ? 'disabled' : ''}>${icon('chevron')}</button><button class="icon-btn" type="button" data-action="queue-remove" data-index="${PLAYER.qIndex + 1 + n}" aria-label="حذف از صف">${icon('close')}</button></span></div>`;
+        <span class="queue-row__actions"><button class="icon-btn" type="button" data-action="queue-move" data-index="${PLAYER.qIndex + 1 + n}" data-dir="-1" aria-label="بالا" ${n === 0 ? 'disabled' : ''}>${icon('chevron')}</button><button class="icon-btn" type="button" data-action="queue-move" data-index="${PLAYER.qIndex + 1 + n}" data-dir="1" aria-label="پایین" style="transform:rotate(180deg)" ${n === up.length - 1 ? 'disabled' : ''}>${icon('chevron')}</button><button class="icon-btn" type="button" data-action="queue-remove" data-index="${PLAYER.qIndex + 1 + n}" aria-label="حذف از صف">${icon('close')}</button></span></div>`;
     }).join('')}</div></section>`;
   }
   html += `</div>`;
@@ -482,14 +535,14 @@ function pageSettings() {
   const xfs = [0, 2, 5, 10];
   let html = pageHead('تنظیمات', 'صدا، ظاهر، کتابخانه و داده‌ها');
   html += `<section class="settings-section"><h2>پخش</h2><div class="settings-card">
-    ${settingRow('کوک موسیقی', `${fa(hz)} هرتز · کوک فعلی`, `<div class="segmented">${[432, 440, 528].map(v => `<button class="segmented__item ${hz === v ? 'is-active' : ''}" type="button" data-theme-set-hz="${v}">${fa(v)}</button>`).join('')}</div><input class="input" id="hzCustom" type="number" min="400" max="560" value="${hz}" style="width:86px" aria-label="کوک سفارشی">`)}
+    ${settingRow('کوک موسیقی', `${fa(hz)} هرتز · کوک فعلی`, `<div class="segmented">${[432, 440, 528].map(v => `<button class="segmented__item ${hz === v ? 'is-active' : ''}" type="button" data-theme-set-hz="${v}">${fa(v)}</button>`).join('')}</div><input class="input hz-input" id="hzCustom" type="number" min="400" max="560" value="${hz}" aria-label="کوک سفارشی">`)}
     ${settingRow('سرعت پخش', `${fa(String(STORE.speed).replace('.', '٫'))}× · همراه با کوک`, `<div class="segmented">${speeds.map(v => `<button class="segmented__item ${STORE.speed === v ? 'is-active' : ''}" type="button" data-speed="${v}">${fa(String(v).replace('.', '٫'))}×</button>`).join('')}</div>`)}
     ${settingRow('کراس‌فید', 'محو شدن پایان قطعه', `<div class="segmented">${xfs.map(v => `<button class="segmented__item ${STORE.crossfade === v ? 'is-active' : ''}" type="button" data-xf="${v}">${v ? fa(v) + ' ثانیه' : 'خاموش'}</button>`).join('')}</div>`)}
     ${settingRow('تایمر خواب', SLEEP.mode === 'track' ? 'پایان قطعه جاری' : SLEEP.mode ? fa(SLEEP.mode) + ' دقیقه' : 'خاموش', `<div class="segmented">${[0, 10, 30, 60].map(v => `<button class="segmented__item ${String(SLEEP.mode || 0) === String(v) ? 'is-active' : ''}" type="button" data-sleep="${v}">${v ? fa(v) + ' دقیقه' : 'خاموش'}</button>`).join('')}<button class="segmented__item ${SLEEP.mode === 'track' ? 'is-active' : ''}" type="button" data-sleep="track">پایان قطعه</button></div>`)}
     ${settingRow('صفحه روشن بماند', 'در اندروید هنگام پخش', `<label class="switch"><input type="checkbox" id="wakeToggle" ${STORE.wakeLock !== false ? 'checked' : ''}><span class="switch__label">فعال</span></label>`)}
   </div></section>`;
   html += `<section class="settings-section"><h2>صدا</h2><div class="settings-card">
-    ${settingRow('اکولایزر ۵ باند', `پریست: ${EQ_PRESET_FA[STORE.eq.preset] || 'سفارشی'}`, `<div class="inline">${Object.keys(EQ_PRESET_FA).map(p => `<button class="segmented__item ${STORE.eq.preset === p ? 'is-active' : ''}" type="button" data-eq="${p}">${EQ_PRESET_FA[p]}</button>`).join('')}</div>`)}
+    ${settingRow('اکولایزر ۵ باند', `پریست: ${EQ_PRESET_FA[STORE.eq.preset] || 'سفارشی'}`, `<div class="segmented segmented--wrap">${Object.keys(EQ_PRESET_FA).map(p => `<button class="segmented__item ${STORE.eq.preset === p ? 'is-active' : ''}" type="button" data-eq="${p}">${EQ_PRESET_FA[p]}</button>`).join('')}</div>`)}
     <div class="setting-row setting-row--stack"><div class="setting-row__text"><div class="setting-row__label">باندها</div><div class="setting-row__hint">۱۰۰ · ۲۵۰ · ۱k · ۴k · ۸k</div></div>
       <div class="eq-grid" style="width:100%">${EQ_FREQS.map((f, i) => `<div class="eq-band"><span class="eq-val">${STORE.eq.gains[i] > 0 ? '+' : ''}${fa(STORE.eq.gains[i])}</span><input type="range" min="-12" max="12" step="1" value="${STORE.eq.gains[i]}" data-eq-band="${i}" aria-label="باند ${f} هرتز"><span>${f >= 1000 ? fa(f / 1000) + 'k' : fa(f)}</span></div>`).join('')}</div>
     </div>

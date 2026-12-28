@@ -123,7 +123,7 @@ function render() {
   }
   const view = $('view');
   const narrow = route.name === 'now' || route.name === 'lyrics';
-  view.innerHTML = `<div class="page${narrow ? ' page--narrow' : ''}">${html}</div>`;
+  view.innerHTML = `<div class="page page--${esc(route.name)}${narrow ? ' page--narrow' : ''}">${html}</div>`;
   updatePlayerUI();
   updateMediaSession();
   const after = UI.after; UI.after = null;
@@ -176,6 +176,8 @@ function updatePlayerUI() {
   $('pDur').textContent = fmt(d);
   const seekText = has && d > 0 ? `${fmt(p)} از ${fmt(d)}` : 'موقعیت پخش';
   seek.setAttribute('aria-valuetext', seekText);
+  const homeProgress = $('homeProgress');
+  if (homeProgress) homeProgress.style.width = (d > 0 ? clamp(p / d, 0, 1) * 100 : 0) + '%';
   $('pFav').disabled = !has;
   const npSeek = $('npSeek');
   if (npSeek) {
@@ -225,6 +227,14 @@ function playlistCard(p) {
     <span class="album-card__art">${playlistMosaic(p)}</span>
     <span class="album-card__title">${esc(p.name)}</span>
     <span class="album-card__meta">${fa(p.keys.length)} آهنگ · ${fmt(playlistDur(p))}</span></a>`;
+}
+function trackCard(it) {
+  const current = PLAYER.item() && PLAYER.item().key === it.key;
+  const playing = current && PLAYER.playing;
+  return `<div class="track-card${current ? ' is-current' : ''}" data-row="${esc(it.key)}" tabindex="0" role="group" aria-label="${esc(it.name)}${it.artist ? ' از ' + esc(it.artist) : ''}">
+    <div class="track-card__art">${artHTML(it, 'cover')}${playing ? `<span class="track-card__live" aria-hidden="true">${icon('volume')}</span>` : ''}<button class="icon-btn track-card__menu" type="button" data-menu="${esc(it.key)}" aria-label="گزینه‌های ${esc(it.name)}">${icon('more')}</button></div>
+    <div class="track-card__body"><span class="track-card__title">${esc(it.name)}</span><span class="track-card__meta">${esc(it.artist || itemSub(it))}</span></div>
+  </div>`;
 }
 function emptyHTML(title, text, actions = '') {
   return `<div class="empty">${icon('disc')}<div class="empty__title">${esc(title)}</div><p class="empty__text">${esc(text)}</p>${actions ? `<div class="empty__actions">${actions}</div>` : ''}</div>`;
