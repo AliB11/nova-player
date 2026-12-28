@@ -37,19 +37,41 @@ const manifest = JSON.parse(read('manifest.webmanifest'));
 if (!Array.isArray(manifest.icons) || !manifest.icons.length) errors.push('manifest.webmanifest: icons خالی است');
 if (manifest.start_url !== './index.html') errors.push('manifest.webmanifest: start_url باید ./index.html باشد');
 
-/* صفحهٔ دانلود و README باید به همین نسخه اشاره کنند و نسخهٔ قدیمی تبلیغ نکنند */
+/* نصاب ویندوز می‌تواند از نسخهٔ اپ عقب‌تر باشد، اما:
+   - همهٔ ارجاع‌ها باید یک نسخه را نشان دهند،
+   - همان فایل باید در installers/ موجود باشد،
+   - و نسخه‌اش نباید از نسخهٔ اپ جلوتر باشد. */
+const exeRefs = new Map();
 for (const file of ['download/index.html', 'README.md']) {
   if (!existsSync(join(root, file))) continue;
-  const text = read(file);
-  const refs = new Set([...text.matchAll(/NovaPlayer-Setup-(\d+\.\d+\.\d+)\.exe/g)].map(x => x[1]));
-  for (const r of refs) {
-    if (r !== version) errors.push(`${file}: به نسخهٔ قدیمی NovaPlayer-Setup-${r}.exe اشاره می‌کند`);
+  // فقط لینک‌های واقعی (href="…" یا ](…)) سنجیده می‌شوند، نه نام فایل در متن/مثال ساخت
+  for (const m of read(file).matchAll(/(?:href="|]\()[^)\s"]*?NovaPlayer-Setup-(\d+\.\d+\.\d+)\.exe/g)) {
+    if (!exeRefs.has(m[1])) exeRefs.set(m[1], []);
+    exeRefs.get(m[1]).push(file);
   }
 }
+if (exeRefs.size > 1) {
+  errors.push(`ارجاع‌ها به نسخه‌های مختلف نصاب ویندوز: ${[...exeRefs.keys()].join(', ')}`);
+}
+const cmpVer = (a, b) => {
+  const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i];
+  return 0;
+};
+for (const [exeVer, files] of exeRefs) {
+  if (!existsSync(join(root, 'installers', `NovaPlayer-Setup-${exeVer}.exe`))) {
+    errors.push(`${files.join(', ')}: installers/NovaPlayer-Setup-${exeVer}.exe وجود ندارد`);
+  }
+  if (cmpVer(exeVer, version) > 0) {
+    errors.push(`نصاب ویندوز ${exeVer} از نسخهٔ اپ ${version} جلوتر است`);
+  }
+}
+if (!existsSync(join(root, 'installers', 'NovaPlayer.apk'))) errors.push('installers/NovaPlayer.apk وجود ندارد');
 
 if (errors.length) {
   console.error(`check-versions: ${errors.length} مورد`);
   for (const e of errors) console.error(' - ' + e);
   process.exit(1);
 }
-console.log(`check-versions: همهٔ ارجاع‌های نسخه روی ${version} همگام‌اند`);
+const exeList = [...exeRefs.keys()].join(', ') || '—';
+console.log(`check-versions: اپ ${version} (${vCode ? 'versionCode ' + vCode[1] : 'versionCode?'}) همگام است؛ نصاب ویندوز: ${exeList}`);
